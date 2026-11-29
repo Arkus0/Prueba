@@ -476,8 +476,12 @@ ol.steps2 li::before{content:counter(s);display:flex;align-items:center;justify-
 @keyframes stHonk{0%,100%{transform:rotate(0) scale(1)}15%{transform:rotate(-8deg) scale(1.1)}30%{transform:rotate(8deg) scale(1.1)}45%{transform:rotate(0) scale(1)}}
 @keyframes stDrip{0%,100%{transform:translateY(0)}50%{transform:translateY(5px) scaleY(.96)}}
 @keyframes stPop{0%,100%{transform:scale(1)}50%{transform:scale(1.08) rotate(2deg)}}
-.stktray{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:8px;max-height:min(230px,34vh);overflow-y:auto;padding:8px 2px}
+.stktray{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;grid-auto-rows:max-content;gap:8px;max-height:min(230px,34vh);overflow-y:auto;padding:8px 2px}
 .stktray[hidden]{display:none}
+.trayh{grid-column:1/-1;margin:4px 2px 0;font-family:var(--display);font-weight:800;font-style:italic;text-transform:uppercase;color:var(--gold);font-size:16px;letter-spacing:.04em}
+.stktray button img{width:100%;max-width:140px;aspect-ratio:1;border-radius:12px;display:block}
+.cimg.gifp{width:200px;max-width:100%;aspect-ratio:1}
+.cvid.gifv{cursor:default}
 .stktray button{border:0;background:rgba(255,255,255,.05);border-radius:14px;padding:8px 4px;cursor:pointer;min-width:0;min-height:86px;display:grid;place-items:center}
 .stktray .stk{animation:none;padding:6px 10px}.stktray .stk .se{font-size:26px}.stktray .stk b{font-size:14px;white-space:normal;text-align:center}
 

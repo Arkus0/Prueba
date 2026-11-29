@@ -883,6 +883,7 @@ function msgHTML(r,prev){const mine=r.uid===window.P29_CHAT.uid;const cont=prev&
   return `<div class="cm${mine?' me':''}${cont?' cont':''}">${!mine&&!cont?`<div class="cw">${esc(r.e)} ${esc(r.n)}</div>`:''}<div class="cb${msgKind(r.m)==='st'?' cbst':''}">${bodyHTML(r.m)}<small>${hm(r.created_at)}</small>${CHAT.host?`<button class="cdel" data-act="chatdel" data-v="${r.id}" aria-label="Borrar mensaje">✕</button>`:''}</div></div>`}
 function renderChat(keep){const box=$('#chatlist');if(!box)return;const near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
   box.innerHTML=CHAT.msgs.length?CHAT.msgs.map((r,i)=>msgHTML(r,CHAT.msgs[i-1])).join(''):'<p class="small muted" style="text-align:center;margin:30px 0">Aún no hay mensajes. ¡Rompe el hielo!</p>';
+  box.querySelectorAll('video[data-gifcheck]').forEach(v=>{v.removeAttribute('data-gifcheck');v.addEventListener('loadedmetadata',()=>{if(v.duration&&v.duration<=10){v.muted=true;v.loop=true;v.controls=false;v.classList.add('gifv');v.play().catch(()=>{})}},{once:true})});
   if(!keep||near)box.scrollTop=box.scrollHeight}
 function openChat(){if(!CHAT.on)return;CHAT.open=true;markSeen();drawChatFab();const nm=chatName();
   $('#modal').innerHTML=`<div class="overlay chato" role="dialog" aria-modal="true" aria-labelledby="chatt"><div class="sheet chatsheet">
@@ -890,7 +891,7 @@ function openChat(){if(!CHAT.on)return;CHAT.open=true;markSeen();drawChatFab();c
     <div id="chatlist" class="chatlist" aria-live="polite"></div>
     <div class="reacts">${REACT.map(r=>`<button data-act="chatreact" data-v="${r}" aria-label="Enviar ${r}">${r}</button>`).join('')}</div>
     ${nm?'':`<input id="chatnick" class="chatin" maxlength="24" placeholder="Tu nombre en el chat" autocomplete="off">`}
-    <div class="stktray" id="stktray" hidden>${Object.keys(STK).map(k=>`<button data-act="chatstk" data-v="${k}" aria-label="Enviar sticker ${esc(STK[k][0])}">${stickerHTML(k)}</button>`).join('')}</div>
+    <div class="stktray" id="stktray" hidden><p class="trayh">GIFs del Pactómetro</p>${Object.keys(GIFP).map(k=>`<button data-act="chatgif" data-v="${k}" aria-label="Enviar GIF ${esc(GIFP[k])}"><img src="/gifs/${k}.gif" alt="" loading="lazy"></button>`).join('')}<p class="trayh">Stickers</p>${Object.keys(STK).map(k=>`<button data-act="chatstk" data-v="${k}" aria-label="Enviar sticker ${esc(STK[k][0])}">${stickerHTML(k)}</button>`).join('')}</div>
     <form class="chatform" id="chatform"><label class="cbtn" id="chatclip" aria-label="Enviar foto, GIF o vídeo">📎<input id="chatfile" type="file" accept="image/*,video/*" hidden></label><button type="button" class="cbtn" data-act="chatstktoggle" aria-label="Stickers">🎭</button><input id="chatmsg" class="chatin" maxlength="280" placeholder="${nm?`Escribe como ${esc(chatEmoji())} ${esc(nm)}…`:'Escribe un mensaje…'}" autocomplete="off" enterkeyhint="send"><button class="btn primary snd2" type="submit" aria-label="Enviar"><span class="lbl">Enviar</span><span class="ico" aria-hidden="true">➤</span></button></form>
   </div></div>`;
   renderChat(false);chatSchedule();chatPoll();setTimeout(()=>{const i=$('#chatnick')||$('#chatmsg');if(i&&window.matchMedia('(pointer:fine)').matches)i.focus()},50)}
@@ -906,10 +907,11 @@ async function chatSend(text){
 const STK={tongo:['¡TONGO!','🧐','#FF3B4E','shake'],remontada:['¡REMONTADA!','🚀','#2BB673','rise'],mayoria:['¡176!','🎉','#FFC83D','bounce'],
   repe:['HUELE A REPETICIÓN','🔁','#9B5DE5','wobble'],losabia:['LO SABÍA','😎','#4CC9F0','zoom'],tartazo:['¡TARTAZO!','🥧','#F15BB5','splat'],
   depende:['DEPENDE','🤡','#FFB400','honk'],duele:['ME DUELE','😭','#5B8CFF','drip'],palomitas:['PALOMITAS','🍿','#FF8A3D','pop'],escrutinio:['¡QUE CUENTEN YA!','🗳️','#22C7C7','shake']};
+const GIFP={depende:'Depende',hemi176:'176',tongo:'¡Tongo!',remontada:'¡Remontada!',repeticion:'Otra vez a votar',palomitas:'Palomitas',escrutinio:'Escrutando',tartazo:'¡Tartazo!'};
 const MEDIA_RE=/^::m:(i|v):(m\/u-[a-z0-9]{8,40}\/\d{10,14}-[a-z0-9]{4,12}\.(gif|png|jpe?g|webp|mp4|mov|webm))$/;
 function stickerHTML(id){const s=STK[id];return s?`<div class="stk a-${s[3]}" style="--sc:${s[2]}"><span class="se">${s[1]}</span><b>${esc(s[0])}</b></div>`:''}
-function msgKind(m){if(/^::st:([a-z]+)::$/.test(m)&&STK[m.slice(5,-2)])return 'st';if(MEDIA_RE.test(m))return 'media';return 'text'}
-function msgPreview(m){const k=msgKind(m);if(k==='st')return '🎭 '+STK[m.slice(5,-2)][0];if(k==='media')return m[4]==='v'?'🎬 Vídeo':'📷 Imagen o GIF';return m.slice(0,60)}
+function msgKind(m){if(/^::st:([a-z]+)::$/.test(m)&&STK[m.slice(5,-2)])return 'st';if(/^::g:([a-z0-9]+)::$/.test(m)&&GIFP[m.slice(4,-2)])return 'gif';if(MEDIA_RE.test(m))return 'media';return 'text'}
+function msgPreview(m){const k=msgKind(m);if(k==='gif')return '🎞️ GIF: '+GIFP[m.slice(4,-2)];if(k==='st')return '🎭 '+STK[m.slice(5,-2)][0];if(k==='media')return m[4]==='v'?'🎬 Vídeo':'📷 Imagen o GIF';return m.slice(0,60)}
 function ytId(u){let m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null}
 function giphyId(u){let m=u.match(/giphy\.com\/(?:gifs|media|stickers)\/(?:[^\s\/?#]*-)?([A-Za-z0-9]{8,})(?:\/|$|\?|#)/)||u.match(/media\d*\.giphy\.com\/media\/(?:v1\.[^\/]+\/)?([A-Za-z0-9]{8,})\//);return m?m[1]:null}
 function textHTML(m){
@@ -923,8 +925,9 @@ function textHTML(m){
   return `<span class="ct">${html}</span>${emb}`}
 function bodyHTML(m){const k=msgKind(m);
   if(k==='st')return stickerHTML(m.slice(5,-2));
+  if(k==='gif')return `<img class="cimg gifp" src="/gifs/${m.slice(4,-2)}.gif" alt="GIF ${esc(GIFP[m.slice(4,-2)])}" loading="lazy">`;
   if(k==='media'){const mm=m.match(MEDIA_RE);const url=window.P29_CHAT.mediaURL(mm[2]);
-    return mm[1]==='v'?`<video class="cvid" src="${url}" controls playsinline preload="metadata"></video>`:`<a href="${url}" target="_blank" rel="noopener"><img class="cimg" src="${url}" alt="Imagen o GIF" loading="lazy"></a>`}
+    return mm[1]==='v'?`<video class="cvid" src="${url}" controls playsinline preload="metadata" data-gifcheck="1"></video>`:`<a href="${url}" target="_blank" rel="noopener"><img class="cimg" src="${url}" alt="Imagen o GIF" loading="lazy"></a>`}
   return textHTML(m)}
 const UP_TYPES={'image/gif':'gif','image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm'};
 async function shrinkImage(file){
@@ -1281,6 +1284,7 @@ document.addEventListener('click',e=>{
     case 'chatclose':closeChat();break;
     case 'chatreact':chatSend(t.dataset.v);break;
     case 'chatstktoggle':{const tr=$('#stktray');if(tr){tr.hidden=!tr.hidden}}break;
+    case 'chatgif':chatSend(`::g:${t.dataset.v}::`);{const tr=$('#stktray');if(tr)tr.hidden=true}break;
     case 'chatstk':chatSend(`::st:${t.dataset.v}::`);{const tr=$('#stktray');if(tr)tr.hidden=true}break;
     case 'ytplay':{const id=t.dataset.v;if(/^[A-Za-z0-9_-]{11}$/.test(id))t.outerHTML=`<iframe class="ytf" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Vídeo de YouTube"></iframe>`}break;
     case 'chatdel':if(window.P29_CHAT&&CHAT.host){window.P29_CHAT.del(+t.dataset.v).then(()=>{CHAT.msgs=CHAT.msgs.filter(m=>m.id!==+t.dataset.v);renderChat(true);toast('Mensaje borrado')}).catch(()=>toast('No se ha podido borrar'))}break;
