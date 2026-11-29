@@ -255,14 +255,16 @@ function drawHeader(){
   $('#sub').innerHTML=`<span class="pill">Generales 29N · mayoría 176</span>${cd}${st}`;
   const r=results();
   const ex=!r&&EXIT.data?exitSeats():null;
-  $('#banner').innerHTML=!r&&ex?`<div class="lower"><div class="tag">Pie de urna</div><div class="body"><b class="num">${esc(topLine(ex,4))}</b><small class="lsub">20:00 · ${esc(exitName())}</small></div></div>`:r?`<div class="lower"><div class="tag">${resFinal(r)?'Resultado final':'Escrutinio'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
+  const lastAv=DIR.data&&DIR.data.avances.length?DIR.data.avances[DIR.data.avances.length-1]:null;
+  $('#banner').innerHTML=!r&&!ex&&lastAv?`<div class="lower"><div class="tag">Participación</div><div class="body"><b class="num">${esc(lastAv.h)} · ${fmt(lastAv.v)} %</b><small class="lsub">${lastAv.v23!=null?`En 2023 a esa hora: ${fmt(lastAv.v23)} % · `:''}Ministerio del Interior</small></div></div>`:!r&&ex?`<div class="lower"><div class="tag">Pie de urna</div><div class="body"><b class="num">${esc(topLine(ex,4))}</b><small class="lsub">20:00 · ${esc(exitName())}</small></div></div>`:r?`<div class="lower"><div class="tag">${resFinal(r)?'Resultado final':'Escrutinio'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
   drawTicker();drawSnd();
   try{checkRemontada();maybeDestape();maybeCeremony()}catch(e){}
 }
 function tickerItems(){
   const items=[];const r=results();const pl=players();
   if(r){items.push(`${resFinal(r)?'Resultado final':r.x!=null?`Escrutado ${fmt(r.x)} %`:'Escrutinio'}: ${topLine(r.s)}`);const rk=ranking().pl;if(rk[0])items.push(`Lidera la porra ${rk[0].e} ${rk[0].n} con ${rk[0].sc.total} puntos`)}
-  else if(EXIT.data){items.push(`A pie de urna (${exitName()}): ${exitLine()}`);const rk=ranking().pl;if(rk[0])items.push(`Con el sondeo lidera la porra ${rk[0].e} ${rk[0].n}`);items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran a las 21:00')}
+  if(DIR.data&&DIR.data.avances.length&&!r)DIR.data.avances.slice().reverse().forEach(a=>items.push(avanceTxt(a)));
+  if(r){}else if(EXIT.data){items.push(`A pie de urna (${exitName()}): ${exitLine()}`);const rk=ranking().pl;if(rk[0])items.push(`Con el sondeo lidera la porra ${rk[0].e} ${rk[0].n}`);items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran a las 21:00')}
   else{items.push(`Media de encuestas: ${topLine(POLL_SEATS)}`);{const sp=POLLS.filter(p=>ppvoxOf(p));items.push(`PP + Vox suman mayoría en ${sp.filter(p=>ppvoxOf(p).m>=MAJ).length} de ${sp.length} sondeos finales; el CIS da ganador al PSOE`)}items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran el domingo a las 21:00')}
   if(NEWS.data&&NEWS.data.items)NEWS.data.items.slice(0,4).forEach(n=>items.push(n.s+': '+n.t));
   if(!locked())pl.slice(0,14).forEach(p=>items.push(`${p.e} ${p.n} ya ha entregado su porra: se destapa a las 21:00`));
@@ -802,6 +804,20 @@ function exitCardHTML(){
     <div class="row" style="margin-top:10px"><button class="btn small primary" data-act="puscen">Llevar al pactómetro</button><button class="btn small" data-act="tab" data-v="ranking">Ver el ranking</button></div></section>`;
 }
 
+// ---- Datos del día publicados por el pactómetro (avances de participación) ----
+let DIR={data:null,sig:''};
+async function loadDirecto(){
+  if(!window.P29_WEB)return;
+  try{const r=await fetch('/directo.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
+    const av=(Array.isArray(d&&d.avances)?d.avances:[]).filter(a=>a&&typeof a.v==='number'&&a.v>0&&a.v<100).map(a=>({h:String(a.h||'').slice(0,5),v:a.v,v23:typeof a.v23==='number'?a.v23:null})).slice(0,4);
+    const sig=JSON.stringify(av);if(sig===DIR.sig)return;
+    const prevN=DIR.data?DIR.data.avances.length:-1;DIR.data={avances:av};DIR.sig=sig;
+    if(prevN>=0&&av.length>prevN&&av.length){const a=av[av.length-1];flash('🗳️',`Participación a las ${a.h}: ${fmt(a.v)} %`,a.v23!=null?`En 2023 a esa hora: ${fmt(a.v23)} %`:'','save')}
+    softDraw();
+  }catch(e){}
+}
+function avanceTxt(a){return `Participación a las ${a.h}: ${fmt(a.v)} %${a.v23!=null?` (2023: ${fmt(a.v23)} %)`:''}`}
+
 // ---- Avisos grandes (remontadas, sondeo) ----
 let flashT=null;
 function flash(e,t,sub,snd){const el=$('#flash');if(!el)return;
@@ -1237,4 +1253,4 @@ async function initCaps(){
 }
 
 // ================= Arranque =================
-(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;else if(h==='provincias'){ui.tab='porra';ui.mapOpen=true;ui.map4=true}drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);loadExit();setInterval(()=>{if(!document.hidden)loadExit()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadExit()});$('#flash').addEventListener('click',()=>{$('#flash').hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal()});setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
+(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;else if(h==='provincias'){ui.tab='porra';ui.mapOpen=true;ui.map4=true}drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);loadExit();loadDirecto();setInterval(()=>{if(!document.hidden){loadExit();loadDirecto()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadExit();loadDirecto()}});$('#flash').addEventListener('click',()=>{$('#flash').hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal()});setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
