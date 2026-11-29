@@ -258,6 +258,66 @@ table.pt .dif{font-size:11px;color:var(--muted);margin-left:4px}
 .seg button{flex:1 0 auto;white-space:nowrap;border:0;background:none;border-radius:9px;padding:8px 10px;font-size:13px;font-weight:700;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 
+/* Porra exprés, retos y noticias */
+.hbtn{display:inline-flex;align-items:center;border:1px solid var(--line);background:rgba(24,35,74,.7);border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px}
+.chip.sel{background:var(--gold);color:#17120a}
+.qchips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-top:10px;scrollbar-width:none}
+.qchips::-webkit-scrollbar{display:none}
+.qchips .chip{flex:0 0 auto}
+.scq{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.scq::-webkit-scrollbar{display:none}
+.scq .chip{flex:0 0 auto;min-height:38px;padding:7px 13px}
+.livebox{display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:center;margin-top:8px;background:rgba(6,10,23,.45);border:1px solid var(--line);border-radius:14px;padding:10px}
+.livebox svg{width:100%;height:auto;display:block}
+.quips{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:13.5px;font-weight:600;line-height:1.3}
+.quips li::before{content:"▸ ";color:var(--gold)}
+.bigs{display:grid;gap:12px;margin-top:14px}
+.bigrow .bh{display:flex;justify-content:space-between;align-items:baseline}
+.bigrow .bh b{font-size:16px}
+.bigrow .bn{font-family:var(--display);font-style:italic;font-weight:800;font-size:36px;line-height:1;color:var(--c)}
+.bigr{-webkit-appearance:none;appearance:none;width:100%;height:38px;background:transparent;margin:0;--p:50%}
+.bigr::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--c) var(--p),rgba(255,255,255,.1) var(--p))}
+.bigr::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--c) var(--p),rgba(255,255,255,.1) var(--p))}
+.bigr::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;border-radius:50%;background:#fff;border:5px solid var(--c);margin-top:-9px;box-shadow:0 2px 12px rgba(0,0,0,.55)}
+.bigr::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:5px solid var(--c)}
+.restline{margin-top:8px}
+details.fine{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(6,10,23,.35)}
+details.fine summary{cursor:pointer;font-weight:700;color:var(--gold);list-style:none}
+details.fine summary::-webkit-details-marker{display:none}
+details.fine summary::before{content:"+ "}
+details.fine[open] summary::before{content:"− "}
+.duels{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.duel{background:rgba(6,10,23,.45);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}
+.duel .dh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.duel .dh b{font-size:15px}
+.duel .dh span{font-size:12px;color:var(--muted)}
+.dopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dopt{flex:1 1 auto;min-height:40px;border-radius:10px;border:2px solid var(--c);background:rgba(24,35,74,.7);font-weight:800;font-size:13.5px;padding:6px 8px;transition:transform .12s,background .2s}
+.dopt.on{background:var(--c);color:var(--t);transform:scale(1.04)}
+.persona{display:flex;align-items:center;gap:10px;margin-top:10px;background:linear-gradient(90deg,rgba(255,200,61,.18),transparent);border:1px solid rgba(255,200,61,.35);border-radius:12px;padding:8px 12px}
+.persona .pe{font-size:30px}
+.persona b{font-family:var(--display);font-style:italic;font-size:22px;text-transform:uppercase}
+.partlbl{font-weight:700;color:var(--gold);font-size:14px;margin-top:2px}
+.retos{display:grid;gap:6px;margin-top:4px}
+.reto{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;background:rgba(6,10,23,.45);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.reto .re{font-size:20px;text-align:center}
+.reto b{font-size:14.5px}
+.reto small{display:block;color:var(--muted);font-size:12px}
+.reto .st{font-weight:800;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.reto.ok{border-color:var(--ok);background:rgba(61,220,151,.1)}
+.reto.ok .st{color:var(--ok)}
+.reto.no{opacity:.7}
+.reto.no .st{color:var(--bad)}
+.pchips.idle .pchip:nth-child(-n+2){animation:hintp 1.6s ease-in-out infinite}
+@keyframes hintp{50%{box-shadow:0 0 0 3px rgba(255,200,61,.6)}}
+.pchip.flash{box-shadow:0 0 0 3px #fff,0 0 24px var(--c);transform:scale(1.06)}
+.news{display:grid;gap:8px}
+.nitem{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;text-decoration:none;color:var(--ink);background:rgba(6,10,23,.45);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.nitem:active{transform:scale(.99)}
+.nitem .nsrc{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--gold)}
+.nitem .ntime{font-size:11.5px;color:var(--muted);text-align:right}
+.nitem b{grid-column:1/-1;font-size:15px;line-height:1.3}
+
 /* Ranking */
 .podium{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end;margin:6px 0 10px}
 .pod{display:grid;justify-items:center;gap:3px;text-align:center;min-width:0}
@@ -328,6 +388,7 @@ ol.steps2 li::before{content:counter(s);display:flex;align-items:center;justify-
       <span class="bug off" id="bug">En local</span>
       <span class="clock num" id="clock">--:--</span>
       <span class="spacer"></span>
+      <button class="hbtn" data-act="tab" data-v="sala" aria-label="Sala: cómo se juega y panel del anfitrión">Sala</button>
       <button class="snd" id="sndBtn" data-act="snd" aria-pressed="false"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="sndLbl">Música</span></button>
     </div>
     <h1>Pactómetro <span>del Sofá</span></h1>

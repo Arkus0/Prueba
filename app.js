@@ -53,8 +53,10 @@ const ICONS={
  provincias:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  ranking:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 20h8"/>',
  sondeos:'<path d="M3 20h18"/><path d="M6 20v-7"/><path d="M11 20V5"/><path d="M16 20v-10"/><path d="M20.5 20v-4"/>',
+ noticias:'<rect x="3" y="4" width="14" height="16" rx="2"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M7 8h6M7 12h6M7 16h4"/>',
  sala:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/>'};
-const TABS=[['pacto','Pactos'],['sondeos','Sondeos'],['porra','Mi porra'],['provincias','Mapa'],['ranking','Ranking'],['sala','Sala']];
+const TABS=[['pacto','Pactos'],['porra','Mi porra'],['provincias','Mapa'],['noticias','Noticias'],['sondeos','Sondeos'],['ranking','Ranking']];
+const VIEWS=TABS.map(x=>x[0]).concat(['sala']);
 
 // ================= Utilidades =================
 const $=s=>document.querySelector(s);
@@ -256,6 +258,7 @@ function tickerItems(){
   const items=[];const r=results();const pl=players();
   if(r){items.push(`${r.x!=null?`Escrutado ${fmt(r.x)} %`:'Resultados'}: ${topLine(r.s)}`);const rk=ranking().pl;if(rk[0])items.push(`Lidera la porra ${rk[0].e} ${rk[0].n} con ${rk[0].sc.total} puntos`)}
   else{items.push(`Media de encuestas: ${topLine(POLL_SEATS)}`);{const sp=POLLS.filter(p=>ppvoxOf(p));items.push(`PP + Vox suman mayoría en ${sp.filter(p=>ppvoxOf(p).m>=MAJ).length} de ${sp.length} sondeos finales; el CIS da ganador al PSOE`)}items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran el domingo a las 21:00')}
+  if(NEWS.data&&NEWS.data.items)NEWS.data.items.slice(0,4).forEach(n=>items.push(n.s+': '+n.t));
   pl.slice(0,14).forEach(p=>{let b=null;PARTIES.forEach((P,i)=>{const d=p.s[i]-POLL_SEATS[i];if(!b||Math.abs(d)>Math.abs(b.d))b={P,i,d}});
     items.push(b&&b.d!==0?`${p.e} ${p.n} da a ${b.P.s} ${p.s[b.i]} escaños, ${Math.abs(b.d)} ${b.d>0?'más':'menos'} que la encuesta`:`${p.e} ${p.n} copia la encuesta al escaño: riesgo cero`)});
   if(!pl.length)items.push('Aún no hay porras: estrena tú el ranking');
@@ -308,9 +311,9 @@ function majBar(seats,coal){
 }
 function verdict(t){
   if(t.si===0&&t.ab===0)return {cls:'idle',tag:'Pactómetro',big:'Arma tu pacto',small:'Toca los partidos de abajo para sumar apoyos.'};
-  if(t.si>=MAJ)return {cls:'win',tag:'¡Suma!',big:'Mayoría absoluta',small:`${t.si} síes: investidura en primera votación. Le sobran ${t.si-MAJ}.`};
-  if(t.si>t.no)return {cls:'mid',tag:'2.ª votación',big:'Mayoría simple',small:`Más síes que noes (${t.si} a ${t.no}). Le faltan ${MAJ-t.si} para la absoluta.`};
-  return {cls:'lose',tag:'No da',big:'No suma',small:`Faltan ${MAJ-t.si} para la absoluta; en segunda votación pierde ${t.si} a ${t.no}.`};
+  if(t.si>=MAJ)return {cls:'win',tag:t.si===MAJ?'¡Al límite!':'¡Habemus gobierno!',big:'Mayoría absoluta',small:`${t.si} síes: investidura en primera votación. Le sobran ${t.si-MAJ}.`};
+  if(t.si>t.no)return {cls:'mid',tag:'Por los pelos',big:'Mayoría simple',small:`Más síes que noes (${t.si} a ${t.no}). Le faltan ${MAJ-t.si} para la absoluta.`};
+  return {cls:'lose',tag:'Huele a repetición',big:'No suma',small:`Faltan ${MAJ-t.si} para la absoluta; en segunda votación pierde ${t.si} a ${t.no}.`};
 }
 function drawPacto(){
   const k=curScen();const seats=scenSeats(k);const coal=ui.coal;const t=tally(seats,coal);const v=verdict(t);
@@ -321,20 +324,22 @@ function drawPacto(){
   const cs=combos(seats).slice(0,8).map(c=>`<button class="combo" data-act="combo" data-v="${c.mem.map(i=>PARTIES[i].id).join(',')}"><span><span class="dots">${c.mem.map(i=>`<i style="background:${PARTIES[i].c}"></i>`).join('')}</span><span class="small">${c.mem.map(i=>esc(PARTIES[i].s)).join(' + ')}</span></span><b class="num">${c.s}</b></button>`).join('');
   $('#main').innerHTML=`
   <section class="card">
-    <label class="lbl" for="scen">¿Con qué escaños juegas?</label>
+    ${scqHTML(k)}<label class="lbl" for="scen">Más escenarios: sondeos y porras</label>
     <select id="scen" data-act="scen">${scenList().map(o=>`<option value="${esc(o.k)}"${o.k===k?' selected':''}>${esc(o.l)}</option>`).join('')}</select>
     <div class="hemiwrap" id="hemiSlot"></div>
     ${majBar(seats,coal)}
     <div class="tally num"><div class="si"><b>${t.si}</b><span>Sí</span></div><div><b>${t.ab}</b><span>Abst.</span></div><div><b>${t.no}</b><span>No</span></div></div>
     <div class="verdict ${v.cls}${popped?' pop':''}" aria-live="polite"><div class="vtag">${esc(ui.pactName&&v.cls!=='idle'?ui.pactName:v.tag)}</div><div class="vbody"><div class="big">${v.big}</div><div class="small">${v.small}</div></div></div>
     <div class="hint">Cada toque cambia el voto: <span>No</span>→<span>Sí</span>→<span>Abst.</span>→<span>No</span></div>
-    <div class="pchips">${chips}</div>
+    <div class="pchips${t.si===0&&t.ab===0?' idle':''}">${chips}</div>
     <div class="presets">
       <button class="btn primary wide" data-act="loco">🎲 Pacto loco al azar</button>
       <button class="btn small" data-act="clear">Limpiar</button>
     </div>
     <div class="presets" style="margin-top:8px">${Object.entries(PRESETS).map(([key,p])=>`<button class="btn small" data-act="preset" data-v="${key}">${esc(p.l)}</button>`).join('')}</div>
+    ${shareHTML(seats,coal,t,v)}
   </section>
+  ${retosHTML(seats,coal)}
   <section class="card">
     <h2>Combinaciones que suman</h2>
     <p class="small muted">Mayorías absolutas mínimas con estos escaños: si quitas a cualquiera, ya no llegan a 176. Toca una para probarla.</p>
@@ -343,11 +348,14 @@ function drawPacto(){
   if(!hemiEl)buildHemi();$('#hemiSlot').appendChild(hemiEl);updateHemi(seats,coal,t.si,sweep);
 }
 function coalChange(fn,sound){
-  const seats=scenSeats(curScen());const before=tally(seats,ui.coal).si;fn();const after=tally(seats,ui.coal).si;
+  const seats=scenSeats(curScen());const before=tally(seats,ui.coal).si;const rb=retosOf(seats,ui.coal).filter(r=>r.ok).map(r=>r.id);
+  fn();const after=tally(seats,ui.coal).si;
   drawPacto();
-  if(before<MAJ&&after>=MAJ){Snd.fx('maj');confetti(PARTIES.filter(p=>ui.coal[p.id]==='si').map(p=>p.c))}
+  const na=retosOf(seats,ui.coal).filter(r=>r.ok&&!rb.includes(r.id));const won=before<MAJ&&after>=MAJ;
+  if(won){Snd.fx('maj');confetti(PARTIES.filter(p=>ui.coal[p.id]==='si').map(p=>p.c));buzz([30,40,80])}
   else if(before>=MAJ&&after<MAJ)Snd.fx('down');
   else if(sound)Snd.fx(sound);
+  if(na.length)setTimeout(()=>{toast('🏆 Reto conseguido: '+na[0].l);if(!won){Snd.fx('save');confetti(['#FFC83D','#3DDC97','#FFFFFF'])}},380);
 }
 
 // ================= Confeti =================
@@ -413,24 +421,32 @@ function drawPorra(){
       <button data-hold="me" data-i="${i}" data-d="-1" aria-label="Quitar escaño a ${esc(p.s)}">−</button>
       <input id="s-${p.id}" class="seatin" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" maxlength="3" autocomplete="off" value="${me.s[i]}" data-act="setseat" data-i="${i}" aria-label="Escaños de ${esc(p.s)}">
       <button data-hold="me" data-i="${i}" data-d="1" aria-label="Añadir escaño a ${esc(p.s)}">+</button></div>`).join('');
-    body=`<div class="stepttl"><h2>Reparte los 350</h2><small>Paso 2 de 4</small></div>
-    <p class="small muted" style="margin-bottom:10px">Viene con la media de encuestas. Toca cualquier número y escríbelo con el teclado: con «Siguiente» del teclado pasas al partido de abajo. También puedes dejar pulsado + o −. Si no cuadra, Cuadrar lo ajusta en proporción.</p>
-    ${sumBarHTML()}<div style="margin-top:6px">${rows}</div>
-    <p class="small muted" style="margin-top:12px">¿Prefieres ir provincia a provincia? Reparte los escaños de cada una en el <button class="btn small" data-act="tab" data-v="provincias" style="min-height:32px;padding:4px 10px">Mapa</button> y luego pasa la suma aquí.</p>
-    <div class="row" style="margin-top:12px"><button class="btn small" data-act="frompoll">Volver a la encuesta</button><button class="btn small" data-act="zero">Todo a cero</button></div>`;
+    body=`<div class="stepttl"><h2>¿Cuántos escaños?</h2><small>Paso 2 de 4</small></div>
+    <p class="small muted">Mueve los cuatro grandes y el resto se reparte solo: siempre suma 350. ¿Con prisa? Usa un atajo.</p>
+    <div class="qchips">${PORRA_PRESETS.map(([k,l])=>`<button class="chip ghost" data-act="ppreset" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="livebox"><div id="livehemi">${miniHemi(me.s)}</div><ul class="quips" id="quips">${quipsHTML()}</ul></div>
+    <div class="bigs">${BIG.map(id=>{const P=PARTIES[PI[id]];const v=me.s[PI[id]];return `<div class="bigrow" style="--c:${P.c}"><div class="bh"><b>${esc(P.n)}</b><span class="bn num" id="bn-${id}">${v}</span></div><input type="range" class="bigr" id="bg-${id}" min="0" max="${BIGMAX[id]}" step="1" value="${v}" style="--p:${Math.min(100,v/BIGMAX[id]*100)}%" data-act="big" data-p="${id}" aria-label="Escaños de ${esc(P.s)}"></div>`}).join('')}</div>
+    <p class="restline small muted" id="restline">${esc(restLine())}</p>
+    <details class="fine" data-k="fine"${ui.fine?' open':''}><summary>Afinar todos los partidos uno a uno</summary>
+    <div style="margin-top:10px">${sumBarHTML()}</div><div style="margin-top:6px">${rows}</div>
+    <p class="small muted" style="margin-top:12px">¿Prefieres ir provincia a provincia? Reparte cada una en el <button class="btn small" data-act="tab" data-v="provincias" style="min-height:32px;padding:4px 10px">Mapa</button> y luego pasa la suma aquí.</p>
+    <div class="row" style="margin-top:12px"><button class="btn small" data-act="frompoll">Volver a la encuesta</button><button class="btn small" data-act="zero">Todo a cero</button></div></details>`;
   }else if(ui.step===3){
-    body=`<div class="stepttl"><h2>¿Quién gana en cada provincia?</h2><small>Paso 3 de 4</small></div>
-    <p class="small muted">Ya viene pintado como la encuesta: cambia solo las que quieras. Toca una provincia y elige; salta sola a la siguiente. Cada acierto, 2 puntos.</p>
+    body=`<div class="stepttl"><h2>Duelos de provincias</h2><small>Paso 3 de 4</small></div>
+    <p class="small muted">El mapa ya viene pintado como la encuesta. Elige quién gana en estos duelos (2 puntos por acierto) o sigue sin tocar nada.</p>
+    <div class="duels">${BATTLE.map(([code,opts])=>{const k=PK[code];const p=PROV[k];const cur=me.w[k];return `<div class="duel"><div class="dh"><b>${esc(p[1])}</b><span>${p[3]} esc.</span></div><div class="dopts">${opts.map(id=>{const P=PARTIES[PI[id]];const on=cur===CH[PI[id]];return `<button class="dopt${on?' on':''}" style="--c:${P.c};--t:${txtOn(P.c)}" data-act="duel" data-k="${k}" data-p="${id}" aria-pressed="${on}">${esc(P.s)}</button>`}).join('')}</div></div>`}).join('')}</div>
+    <details class="fine" data-k="mapOpen"${ui.mapOpen||ui.pick?' open':''}><summary>Ver y cambiar las 52 provincias</summary>
     ${mapHTML('me',me.w)}${legendHTML(me.w)}${pickerHTML('me')}
-    <div class="row" style="margin-top:12px"><button class="btn small" data-act="wpoll">Pintar como la encuesta</button><button class="btn small" data-act="wclear">Empezar de cero</button></div>`;
+    <div class="row" style="margin-top:12px"><button class="btn small" data-act="wpoll">Pintar como la encuesta</button><button class="btn small" data-act="wclear">Empezar de cero</button></div></details>`;
   }else{
     const ok=porraOK(me);const inDb=players().some(p=>p.mine&&!p.localOnly);nextLbl=null;
     const when=me.t?new Date(me.t).toLocaleString('es-ES',{timeZone:'Europe/Madrid',weekday:'long',hour:'2-digit',minute:'2-digit'}):'';
     body=`<div class="stepttl"><h2>${lk?'Tu porra':'Participación y entrega'}</h2><small>${lk?'Cerrada':'Paso 4 de 4'}</small></div>
     ${lk?'':`<div class="row" style="justify-content:space-between;margin-top:6px"><span class="muted small">Participación final del escrutinio de Interior</span><span class="bigval num" id="partv">${fmt(me.p)} %</span></div>
-    <input id="part" type="range" min="55" max="85" step="0.1" value="${me.p}" data-act="part" aria-label="Participación">`}
+    <input id="part" type="range" min="55" max="85" step="0.1" value="${me.p}" data-act="part" aria-label="Participación"><div class="partlbl" id="partlbl">${partLabel(me.p)}</div>`}
     <div class="card" style="margin-top:14px;background:rgba(6,10,23,.45)">
       <div class="summary">${miniHemi(me.s)}<div><div style="font-size:20px;font-weight:800">${me.e} ${esc(me.n.trim()||'Sin nombre')}</div><div class="small muted" style="margin-top:2px">${esc(topLine(me.s,5))}</div><div class="small muted">Participación ${fmt(me.p)} %</div></div></div>
+      ${(()=>{const [pe,pl]=porraPersona(me.s);return `<div class="persona"><span class="pe">${pe}</span><div><small class="muted">Tu perfil de porrista</small><br><b>${pl}</b></div></div>`})()}
       ${me.t?`<div style="margin-top:10px"><span class="done-badge">✓ ${inDb?'En la sala':'Guardada en tu móvil'} · ${esc(when)}</span></div>`:''}
     </div>
     ${lk?'<p class="small muted" style="margin-top:12px">Las porras ya están cerradas: tu porra queda como está. Mira el Ranking.</p>':`
@@ -641,6 +657,88 @@ function drawSondeos(){
     <p class="note">Cifras según la publicación de cada medio. Cuando la empresa da horquilla, el pactómetro usa el punto medio; los partidos de los que no publicó dato se rellenan con la media de encuestas para completar los 350.</p></section>`;
 }
 
+// ================= Porra exprés, retos y noticias =================
+const BIG=['PP','PSOE','VOX','FA'];
+const BIGMAX={PP:200,PSOE:200,VOX:120,FA:40};
+const PORRA_PRESETS=[['media','📊 La media'],['dados','🎲 Tirar los dados'],['40db','40dB.'],['s2','Sigma Dos'],['gad3','GAD3'],['socio','SocioMétrica'],['cispre','CIS']];
+const PK=Object.fromEntries(PROV.map((p,k)=>[p[0],k]));
+const BATTLE=[['B',['PSOE','ERC','JUNTS','PP']],['GI',['PSOE','JUNTS','ERC']],['L',['PSOE','JUNTS','ERC','PP']],['T',['PSOE','PP','ERC','VOX']],['BI',['BIL','PNV','PSOE']],['SS',['BIL','PNV']],['VI',['PSOE','BIL','PP','PNV']],['NA',['PP','BIL','PSOE']],['GC',['PSOE','PP']],['TF',['PSOE','PP','CC']],['SE',['PP','PSOE']],['O',['PP','PSOE']],['MU',['PP','VOX']],['AL',['PP','VOX']]];
+function setBig(id,v){
+  const i=PI[id];const others=BIG.filter(x=>x!==id).reduce((a,x)=>a+me.s[PI[x]],0);
+  v=clampInt(v,0,Math.min(BIGMAX[id],TOTAL-others));me.s[i]=v;
+  const rest=TOTAL-others-v;const small=PARTIES.map((P,j)=>j).filter(j=>!BIG.includes(PARTIES[j].id));
+  let base=small.map(j=>me.s[j]);if(sum(base)===0)base=small.map(j=>POLL_SEATS[j]);
+  const tot=sum(base);const lr=largestRemainder(base.map(b=>tot?b*rest/tot:rest/small.length),rest);
+  small.forEach((j,q)=>me.s[j]=lr[q]);return v;
+}
+function dice(){const r=()=>Math.random()+Math.random()-1;const v=POLL_SEATS.map(s=>Math.max(0,s+r()*(s>40?22:s>5?s*.6:2.5)));if(Math.random()<.3)v[PI.POD]=1+Math.random()*2;return largestRemainder(v.map(x=>x*TOTAL/sum(v)),TOTAL)}
+function porraPreset(k){if(k==='media')return POLL_SEATS.slice();if(k==='dados')return dice();const p=POLLS.find(x=>x.id===k);return p?pollFull(p):POLL_SEATS.slice()}
+function porraQuips(s){
+  const ppvox=s[PI.PP]+s[PI.VOX];const inv=['PSOE','FA','POD','ERC','JUNTS','BIL','PNV','BNG','CC'].reduce((a,id)=>a+s[PI[id]],0);
+  const w=argmax(s);const so=s.slice().sort((a,b)=>b-a);const m=so[0]-so[1];
+  return [m===0?'¡Empate en cabeza! Se decide en el último escaño.':`Gana ${PARTIES[w].s} por ${m} ${m===1?'escaño':'escaños'}${m<=5?': foto finish':m>=40?': paliza':''}.`,
+    ppvox>=MAJ?`PP + Vox: ${ppvox}. Suman mayoría absoluta (+${ppvox-MAJ}).`:`PP + Vox: ${ppvox}. Se quedan a ${MAJ-ppvox} de la absoluta.`,
+    inv>=MAJ?`Los socios de la investidura de 2023 suman ${inv}: les llega.`:`Los socios de la investidura de 2023 suman ${inv}: les faltan ${MAJ-inv}.`];
+}
+function quipsHTML(){return porraQuips(me.s).map(q=>`<li>${esc(q)}</li>`).join('')}
+function restLine(){const s=me.s.map((v,i)=>BIG.includes(PARTIES[i].id)?0:v);return `Resto (${sum(s)}): ${topLine(s,12)||'nadie'}`}
+let rplId=0;function schedLive(){if(rplId)return;rplId=requestAnimationFrame(()=>{rplId=0;refreshPorraLive()})}
+function refreshPorraLive(skipInputs){
+  saveMeLocal();
+  BIG.forEach(id=>{const v=me.s[PI[id]];const r=$('#bg-'+id);if(r){if(+r.value!==v)r.value=v;r.style.setProperty('--p',Math.min(100,v/BIGMAX[id]*100)+'%')}const n=$('#bn-'+id);if(n)n.textContent=v});
+  const h=$('#livehemi');if(h)h.innerHTML=miniHemi(me.s);
+  const q=$('#quips');if(q)q.innerHTML=quipsHTML();
+  const rl=$('#restline');if(rl)rl.textContent=restLine();
+  if(!skipInputs)PARTIES.forEach((p,i)=>{const inp=$('#s-'+p.id);if(inp&&document.activeElement!==inp)inp.value=me.s[i]});
+  updateSum();
+}
+function partLabel(p){return p<60?'Domingo de sofá y mantita':p<66?'Tirando a floja':p<70?'Normalita, como siempre':p<74?'Bastante movilización':p<78?'Colas en los colegios':'Participación histórica'}
+function porraPersona(s){const d=s.reduce((a,v,i)=>a+Math.abs(v-POLL_SEATS[i]),0);if(d<=8)return ['📋','Clon de la encuesta'];if(d<=24)return ['🧐','Demóscopo prudente'];if(d<=50)return ['🔮','Visionario'];return ['💥','Kamikaze electoral']}
+function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
+function scqHTML(k){const q=[];if(resultsInfo())q.push(['res','🗳️ Resultado']);q.push(['poll','📊 Media']);if(porraOK(me))q.push(['me','✏️ Mi porra']);if(players().length>=2)q.push(['avg','👥 El grupo']);
+  return `<div class="scq">${q.map(([kk,l])=>`<button class="chip ${k===kk?'sel':'ghost'}" data-act="scq" data-v="${kk}">${l}</button>`).join('')}</div>`}
+function canExact(seats){const reach=new Set([0]);seats.forEach(v=>{if(!v)return;[...reach].forEach(r=>{if(r+v<=MAJ)reach.add(r+v)})});return reach.has(MAJ)}
+function retosOf(seats,coal){
+  const t=tally(seats,coal).si;const siN=PARTIES.filter((p,i)=>coal[p.id]==='si'&&seats[i]).length;const withSeats=PARTIES.filter((p,i)=>seats[i]>0).length;
+  const others=TOTAL-seats[PI.PP]-seats[PI.PSOE];const ex=canExact(seats);
+  return [
+    {id:'dos',e:'✌️',l:'Mayoría con solo dos partidos',ok:t>=MAJ&&siN===2,h:'Busca dos que sumen 176 o más'},
+    {id:'exacto',e:'🎯',l:'Clavar 176 síes exactos',ok:t===MAJ,h:ex?'Hay al menos una combinación: encuéntrala':'Imposible con este reparto',no:!ex},
+    {id:'sin',e:'🙅',l:'Mayoría sin PP ni PSOE',ok:t>=MAJ&&coal.PP!=='si'&&coal.PSOE!=='si',h:others>=MAJ?'Difícil, pero se puede':`Imposible: sin ellos solo quedan ${others}`,no:others<MAJ},
+    {id:'todos',e:'🤝',l:'Unanimidad: todos a favor',ok:withSeats>0&&siN===withSeats,h:'350 de 350, como en las películas'}];
+}
+function retosHTML(seats,coal){return `<section class="card"><h2>Retos del pactómetro</h2><div class="retos">${retosOf(seats,coal).map(r=>`<div class="reto${r.ok?' ok':r.no?' no':''}"><span class="re">${r.e}</span><div><b>${esc(r.l)}</b><small>${esc(r.h)}</small></div><span class="st">${r.ok?'¡Hecho!':r.no?'Imposible':'Pendiente'}</span></div>`).join('')}</div></section>`}
+function shareHTML(seats,coal,t,v){
+  if(!t.si)return '';const names=PARTIES.filter((p,i)=>coal[p.id]==='si'&&seats[i]).map(p=>p.s);
+  const txt=`🏛️ Mi pacto en el Pactómetro del Sofá: ${names.join(' + ')} = ${t.si} escaños → ${v.big}${ui.pactName?' («'+ui.pactName+'»)':''}${window.P29_WEB?'\n'+location.origin+'/':''}`;
+  return `<div class="row" style="margin-top:8px"><a class="btn wa small wide" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Compartir este pacto por WhatsApp</a></div>`;
+}
+let NEWS={st:'idle',data:null,at:0,src:'all'};
+function fmtAgo(t){if(!t)return '';const m=Math.round((Date.now()-t)/6e4);if(m<1)return 'ahora';if(m<60)return `hace ${m} min`;const h=Math.floor(m/60);if(h<24)return `hace ${h} h`;return new Date(t).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}
+async function loadNews(force){
+  if(!window.P29_WEB){NEWS.st='na';return}
+  if(NEWS.st==='loading')return;if(!force&&NEWS.data&&Date.now()-NEWS.at<9e4)return;
+  NEWS.st='loading';if(ui.tab==='noticias')drawNoticias();
+  try{const r=await fetch('/api/noticias',{cache:'no-store'});if(!r.ok)throw new Error(String(r.status));const d=await r.json();
+    d.items=(d.items||[]).filter(n=>n&&typeof n.t==='string'&&/^https?:\/\//.test(n.u||''));NEWS.data=d;NEWS.at=Date.now();NEWS.st='ok'}
+  catch(e){NEWS.st=NEWS.data?'ok':'err'}
+  if(ui.tab==='noticias')drawNoticias();drawTicker();
+}
+function drawNoticias(){
+  if(!window.P29_WEB){$('#main').innerHTML=`<section class="card"><h2>Noticias del 29N</h2><p class="small muted">Los titulares en directo funcionan en la versión web del pactómetro.</p><div class="row" style="margin-top:12px"><a class="btn primary wide" href="https://pactometro-29n.vercel.app/#noticias" target="_blank" rel="noopener">Abrir las noticias</a></div></section>`;return}
+  if(!NEWS.data&&NEWS.st==='idle')setTimeout(()=>loadNews(),0);
+  const d=NEWS.data;const items=d?d.items:[];const sel=NEWS.src;const counts={};items.forEach(i=>counts[i.s]=(counts[i.s]||0)+1);
+  const list=items.filter(i=>sel==='all'||i.s===sel);const down=d&&d.fuentes?d.fuentes.filter(f=>!f.ok).map(f=>f.s):[];
+  $('#main').innerHTML=`<section class="card">
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0">Noticias del 29N</h2><button class="btn small" data-act="newsref"${NEWS.st==='loading'?' disabled':''}>${NEWS.st==='loading'?'Cargando…':'Actualizar'}</button></div>
+    <p class="small muted" style="margin-top:8px">Titulares sobre las elecciones de los principales medios, de todas las líneas editoriales. Se actualiza sola cada dos minutos; toca un titular para leerlo en su web.${d?' Última actualización: '+new Date(d.at).toLocaleTimeString('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'})+'.':''}</p>
+    ${Object.keys(counts).length?`<div class="qchips"><button class="chip ${sel==='all'?'sel':'ghost'}" data-act="newssrc" data-v="all">Todos · ${items.length}</button>${Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<button class="chip ${sel===s?'sel':'ghost'}" data-act="newssrc" data-v="${esc(s)}">${esc(s)} · ${n}</button>`).join('')}</div>`:''}
+  </section>
+  <section class="card">${!d?(NEWS.st==='err'?'<p class="muted">No he podido traer las noticias. Prueba con Actualizar en un momento.</p>':'<p class="muted">Cargando titulares…</p>'):list.length?`<div class="news">${list.map(n=>`<a class="nitem" href="${esc(n.u)}" target="_blank" rel="noopener"><span class="nsrc">${esc(n.s)}</span><span class="ntime">${esc(fmtAgo(n.d))}</span><b>${esc(n.t)}</b></a>`).join('')}</div>`:'<p class="muted">Ahora mismo no hay titulares sobre las elecciones.</p>'}
+  ${down.length?`<p class="note">Sin respuesta ahora mismo: ${esc(down.join(', '))}.</p>`:''}</section>
+  <section class="card"><h2>Datos oficiales</h2><p class="small muted">El escrutinio oficial lo publica el Ministerio del Interior.</p><div class="row" style="margin-top:10px"><a class="btn wide" href="https://29neleccionesgenerales.es" target="_blank" rel="noopener">29neleccionesgenerales.es</a></div></section>`;
+}
+
 // ================= Ranking =================
 function ranking(){const r=results();const ref=r||{s:POLL_SEATS,p:null,w:POLL_W};
   const pl=players().map(p=>Object.assign({},p,{sc:scoreOf(p,ref)}));pl.sort((a,b)=>b.sc.total-a.sc.total||a.sc.err-b.sc.err);return {pl,real:!!r,ref,r}}
@@ -753,14 +851,14 @@ function drawWelcome(){
 }
 
 // ================= Dibujo general =================
-function draw(anim){drawTabs();({pacto:drawPacto,sondeos:drawSondeos,porra:drawPorra,provincias:drawProv,ranking:drawRanking,sala:drawSala}[ui.tab])();
+function draw(anim){drawTabs();({pacto:drawPacto,sondeos:drawSondeos,noticias:drawNoticias,porra:drawPorra,provincias:drawProv,ranking:drawRanking,sala:drawSala}[ui.tab])();
   const m=$('#main');if(anim){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter')}}
 function drawAll(){pending=false;drawHeader();draw()}
 function softDraw(){const a=document.activeElement;if(a&&$('#main').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){pending=true;drawHeader();return}drawAll()}
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(pending)softDraw()},0)});
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;t.style.animation='none';void t.offsetWidth;t.style.animation='';clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 function saveMeLocal(){LS.set('p29.me',me)}
-function setTab(k,push){if(!TABS.some(x=>x[0]===k))return;const changed=ui.tab!==k;ui.tab=k;ui.pick=null;ui.copyText=null;if(k==='porra'&&!locked())ui.step=me.t?4:(ui.step||1);
+function setTab(k,push){if(!VIEWS.includes(k))return;const changed=ui.tab!==k;ui.tab=k;ui.pick=null;ui.copyText=null;if(k==='porra'&&!locked())ui.step=me.t?4:(ui.step||1);
   if(push){try{history.replaceState(null,'','#'+k)}catch(e){}}draw(changed);window.scrollTo({top:0,behavior:reduceMotion()?'auto':'smooth'});if(changed)Snd.fx('nav')}
 async function copy(text){try{await navigator.clipboard.writeText(text);ui.copyText=null;toast('Copiado');Snd.fx('pick');return true}catch(e){ui.copyText=text;draw();return false}}
 
@@ -800,12 +898,16 @@ async function clearRes(){
 }
 function cycle(id){const st=ui.coal[id];const nx=!st?'si':st==='si'?'abs':null;coalChange(()=>{if(nx)ui.coal[id]=nx;else delete ui.coal[id];ui.pactName=''},nx==='si'?'si':nx==='abs'?'abs':'no')}
 function loco(){
-  Snd.fx('roll');
+  if(ui.rolling)return;ui.rolling=true;
   const seats=scenSeats(curScen());const idx=PARTIES.map((p,i)=>i).filter(i=>seats[i]>0);
   for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
   const coal={};let s=0;for(const i of idx){if(s>=MAJ)break;coal[PARTIES[i].id]='si';s+=seats[i]}
   const rest=idx.filter(i=>!coal[PARTIES[i].id]);if(rest.length&&Math.random()<.5)coal[PARTIES[rest[0]].id]='abs';
-  setTimeout(()=>{ui.coal={};coalChange(()=>{ui.coal=coal;ui.pactName=PACT_NAMES[Math.floor(Math.random()*PACT_NAMES.length)]})},reduceMotion()?0:700);
+  const name=PACT_NAMES[Math.floor(Math.random()*PACT_NAMES.length)];
+  const apply=()=>{ui.rolling=false;ui.coal={};coalChange(()=>{ui.coal=coal;ui.pactName=name})};
+  const chips=[...document.querySelectorAll('.pchip')];
+  if(reduceMotion()||!chips.length){apply();return}
+  Snd.fx('roll');let n=0;const iv=setInterval(()=>{chips.forEach(c=>c.classList.remove('flash'));chips[Math.floor(Math.random()*chips.length)].classList.add('flash');Snd.fx('tick');if(++n>=14){clearInterval(iv);apply()}},80);
 }
 function stepSeat(kind,i,d){
   if(kind==='prov'){const k=ui.sel;if(k==null||locked())return false;const a=me.ps[k]||Array(NP).fill(0);const n=PROV[k][3];
@@ -813,7 +915,7 @@ function stepSeat(kind,i,d){
     const inp=$('#p-'+PARTIES[i].id);if(inp)inp.value=nv;refreshProvLive(k);return true}
   const arr=kind==='me'?me.s:resDraft.s;const nv=clampInt(arr[i]+d,0,TOTAL);if(nv===arr[i])return false;arr[i]=nv;
   const inp=$((kind==='me'?'#s-':'#r-')+PARTIES[i].id);if(inp)inp.value=nv;
-  if(kind==='me'){saveMeLocal();updateSum()}else updateRSum();return true;
+  if(kind==='me'){saveMeLocal();refreshPorraLive(true)}else updateRSum();return true;
 }
 let holdT=null,holdI=null;
 function stopHold(){clearTimeout(holdT);clearInterval(holdI);holdT=holdI=null}
@@ -855,6 +957,11 @@ document.addEventListener('click',e=>{
     case 'save':saveMine();break;
     case 'wa':if(!porraOK(me)||locked()){e.preventDefault();break}if(!me.t)saveMine();break;
     case 'copycode':{if(!me.t){me.t=Date.now();saveMeLocal()}copy(encodePorra(cleanPorra(me)));break}
+    case 'ppreset':{me.s=porraPreset(t.dataset.v);refreshPorraLive();const l=(PORRA_PRESETS.find(x=>x[0]===t.dataset.v)||[0,''])[1];toast(t.dataset.v==='dados'?'🎲 ¡Dados tirados! Retócalo a tu gusto':'Cargada: '+l);Snd.fx(t.dataset.v==='dados'?'roll':'pick');break}
+    case 'duel':{const k=+t.dataset.k;me.w=me.w.slice(0,k)+CH[PI[t.dataset.p]]+me.w.slice(k+1);saveMeLocal();t.closest('.dopts').querySelectorAll('.dopt').forEach(b=>{const on=b===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});Snd.fx('pick');break}
+    case 'scq':ui.scen=t.dataset.v;drawPacto();Snd.fx('whoosh');break;
+    case 'newsref':loadNews(true);break;
+    case 'newssrc':NEWS.src=t.dataset.v;drawNoticias();Snd.fx('nav');break;
     case 'trk':ui.trk=t.dataset.v;drawSondeos();Snd.fx('nav');break;
     case 'psort':ui.psort=t.dataset.v;drawSondeos();Snd.fx('nav');break;
     case 'pollscen':ui.scen='poll:'+t.dataset.v;ui.coal={};ui.pactName='';setTab('pacto',true);break;
@@ -872,10 +979,11 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;const a=t.dataset&&t.dataset.act;if(!a)return;
   if(a==='nick'){me.n=t.value.slice(0,24);saveMeLocal();const n=$('#wizNext');if(n&&ui.step===1)n.disabled=!me.n.trim()}
-  else if(a==='part'){me.p=Math.round(+t.value*10)/10;$('#partv').textContent=fmt(me.p)+' %';saveMeLocal()}
+  else if(a==='part'){me.p=Math.round(+t.value*10)/10;$('#partv').textContent=fmt(me.p)+' %';const pl=$('#partlbl');if(pl)pl.textContent=partLabel(me.p);saveMeLocal()}
+  else if(a==='big'){setBig(t.dataset.p,+t.value);schedLive()}
   else if(a==='pset'){const k=ui.sel;if(k==null)return;const clean=t.value.replace(/\D/g,'').slice(0,2);if(clean!==t.value)t.value=clean;setPS(k,+t.dataset.i,clean===''?0:+clean);refreshProvLive(k)}
   else if(a==='setseat'||a==='rset'){const clean=t.value.replace(/\D/g,'').slice(0,3);if(clean!==t.value)t.value=clean;const i=+t.dataset.i;const v=clean===''?0:clampInt(clean,0,TOTAL);
-    if(a==='setseat'){me.s[i]=v;saveMeLocal();updateSum()}else{resDraft.s[i]=v;updateRSum()}}
+    if(a==='setseat'){me.s[i]=v;refreshPorraLive(true)}else{resDraft.s[i]=v;updateRSum()}}
   else if(a==='rx'||a==='rp'){const v=parseFloat(String(t.value).replace(',','.'));const ok=isFinite(v)?Math.max(0,Math.min(100,v)):null;if(a==='rx')resDraft.x=ok;else resDraft.p=ok}
 });
 document.addEventListener('change',e=>{
@@ -892,7 +1000,8 @@ document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.
 document.addEventListener('focusin',e=>{const t=e.target;if(/^(INPUT|TEXTAREA)$/.test(t.tagName)&&t.type!=='range'&&t.type!=='checkbox')document.body.classList.add('typing');
   if(t.classList&&t.classList.contains('seatin')){const v0=t.value;try{t.select()}catch(_){}setTimeout(()=>{if(t.value===v0&&document.activeElement===t)try{t.select()}catch(_){}},0)}});
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName))document.body.classList.remove('typing')},0));
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(x=>x[0]===h)&&h!==ui.tab)setTab(h,false)});
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details.fine')&&d.dataset.k)ui[d.dataset.k]=d.open},true);
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==ui.tab)setTab(h,false)});
 // La música arranca con el primer toque si el jugador la dejó puesta
 const unlock=()=>{if(Snd.wanted&&!Snd.playing&&!document.hidden)Snd.start()};
 window.addEventListener('pointerup',unlock);window.addEventListener('keydown',unlock);
@@ -917,4 +1026,4 @@ async function initCaps(){
 }
 
 // ================= Arranque =================
-(function start(){const h=location.hash.slice(1);if(TABS.some(x=>x[0]===h))ui.tab=h;drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000)})();
+(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
