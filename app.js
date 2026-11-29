@@ -258,7 +258,7 @@ function drawHeader(){
   const lastAv=DIR.data&&DIR.data.avances.length?DIR.data.avances[DIR.data.avances.length-1]:null;
   $('#banner').innerHTML=!r&&!ex&&lastAv?`<div class="lower"><div class="tag">Participación</div><div class="body"><b class="num">${esc(lastAv.h)} · ${fmt(lastAv.v)} %</b><small class="lsub">${lastAv.v23!=null?`En 2023 a esa hora: ${fmt(lastAv.v23)} % · `:''}Ministerio del Interior</small></div></div>`:!r&&ex?`<div class="lower"><div class="tag">Pie de urna</div><div class="body"><b class="num">${esc(topLine(ex,4))}</b><small class="lsub">20:00 · ${esc(exitName())}</small></div></div>`:r?`<div class="lower"><div class="tag">${resFinal(r)?'Resultado final':'Escrutinio'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
   drawTicker();drawSnd();
-  try{checkRemontada();maybeDestape();maybeCeremony();maybeOddModal()}catch(e){}
+  try{checkRemontada();maybeDestape();maybeCeremony();maybeOddModal();drawChatFab()}catch(e){}
 }
 function tickerItems(){
   const items=[];const r=results();const pl=players();
@@ -855,6 +855,52 @@ async function loadDirecto(){
 }
 function avanceTxt(a){return `Participación a las ${a.h}: ${fmt(a.v)} %${a.v23!=null?` (2023: ${fmt(a.v23)} %)`:''}`}
 
+// ---- Chat de la sala (solo en la web: tabla p29_chat de Supabase) ----
+const CHAT={on:false,open:false,msgs:[],last:0,unread:0,lastToast:0,busy:false,timer:null,host:false,seenLast:+(LS.get('p29.chatseen',0))||0,err:0};
+const REACT=['😂','🔥','😱','👏','🤡','🍿','🍻','📉'];
+function chatName(){return (me.n||LS.get('p29.chatn','')||'').trim().slice(0,24)}
+function chatEmoji(){return me.e||'🙂'}
+function hm(ts){try{const d=new Date(ts);return d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'})}catch(e){return ''}}
+async function chatPoll(){
+  if(!window.P29_CHAT||CHAT.busy)return;CHAT.busy=true;
+  try{const rows=await window.P29_CHAT.list(CHAT.last);
+    if(!CHAT.on){CHAT.on=true;try{CHAT.host=!!(await window.P29_CHAT.isHost())}catch(e){}drawChatFab()}
+    CHAT.err=0;
+    if(rows.length){const fresh=rows.filter(r=>r.id>CHAT.last);CHAT.msgs=CHAT.msgs.concat(fresh).slice(-200);CHAT.last=Math.max(CHAT.last,...fresh.map(r=>r.id));
+      const others=fresh.filter(r=>r.uid!==window.P29_CHAT.uid&&r.id>CHAT.seenLast);
+      if(CHAT.open){markSeen();renderChat(true)}
+      else if(others.length&&CHAT.seenLast){CHAT.unread+=others.length;const m=others[others.length-1];if(Date.now()-CHAT.lastToast>8000){CHAT.lastToast=Date.now();toast(`💬 ${m.n}: ${m.m.slice(0,60)}`);Snd.fx('pick')}}
+      else if(!CHAT.seenLast){markSeen()}
+      drawChatFab()}
+  }catch(e){if(e&&e.code==='missing'){CHAT.on=false;drawChatFab()}else CHAT.err++}
+  finally{CHAT.busy=false}
+}
+function markSeen(){CHAT.unread=0;CHAT.seenLast=CHAT.last;LS.set('p29.chatseen',CHAT.last)}
+function chatSchedule(){clearTimeout(CHAT.timer);const ms=!CHAT.on?60000:CHAT.open?3000:12000;CHAT.timer=setTimeout(async()=>{if(!document.hidden)await chatPoll();chatSchedule()},ms)}
+function drawChatFab(){const f=$('#chatfab');if(!f)return;f.hidden=!CHAT.on;f.classList.toggle('lift',ui.tab==='porra'&&!locked());
+  f.innerHTML=`<span aria-hidden="true">💬</span>${CHAT.unread?`<b class="num">${CHAT.unread>99?'99+':CHAT.unread}</b>`:''}`;f.setAttribute('aria-label',CHAT.unread?`Chat: ${CHAT.unread} mensajes nuevos`:'Abrir el chat de la sala')}
+function msgHTML(r,prev){const mine=r.uid===window.P29_CHAT.uid;const cont=prev&&prev.uid===r.uid&&(new Date(r.created_at)-new Date(prev.created_at))<180000;
+  return `<div class="cm${mine?' me':''}${cont?' cont':''}">${!mine&&!cont?`<div class="cw">${esc(r.e)} ${esc(r.n)}</div>`:''}<div class="cb"><span class="ct">${esc(r.m)}</span><small>${hm(r.created_at)}</small>${CHAT.host?`<button class="cdel" data-act="chatdel" data-v="${r.id}" aria-label="Borrar mensaje">✕</button>`:''}</div></div>`}
+function renderChat(keep){const box=$('#chatlist');if(!box)return;const near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+  box.innerHTML=CHAT.msgs.length?CHAT.msgs.map((r,i)=>msgHTML(r,CHAT.msgs[i-1])).join(''):'<p class="small muted" style="text-align:center;margin:30px 0">Aún no hay mensajes. ¡Rompe el hielo!</p>';
+  if(!keep||near)box.scrollTop=box.scrollHeight}
+function openChat(){if(!CHAT.on)return;CHAT.open=true;markSeen();drawChatFab();const nm=chatName();
+  $('#modal').innerHTML=`<div class="overlay chato" role="dialog" aria-modal="true" aria-labelledby="chatt"><div class="sheet chatsheet">
+    <div class="chathd"><h2 id="chatt">💬 Chat <span>de la sala</span></h2><button class="btn small" data-act="chatclose" aria-label="Cerrar el chat">Cerrar</button></div>
+    <div id="chatlist" class="chatlist" aria-live="polite"></div>
+    <div class="reacts">${REACT.map(r=>`<button data-act="chatreact" data-v="${r}" aria-label="Enviar ${r}">${r}</button>`).join('')}</div>
+    ${nm?'':`<input id="chatnick" class="chatin" maxlength="24" placeholder="Tu nombre en el chat" autocomplete="off">`}
+    <form class="chatform" id="chatform"><input id="chatmsg" class="chatin" maxlength="280" placeholder="${nm?`Escribe como ${esc(chatEmoji())} ${esc(nm)}…`:'Escribe un mensaje…'}" autocomplete="off" enterkeyhint="send"><button class="btn primary" type="submit">Enviar</button></form>
+  </div></div>`;
+  renderChat(false);chatSchedule();chatPoll();setTimeout(()=>{const i=$('#chatnick')||$('#chatmsg');if(i&&window.matchMedia('(pointer:fine)').matches)i.focus()},50)}
+function closeChat(){CHAT.open=false;closeModal();chatSchedule();drawChatFab()}
+async function chatSend(text){
+  text=String(text||'').trim();if(!text)return;let nm=chatName();
+  const ni=$('#chatnick');if(!nm&&ni){nm=ni.value.trim().slice(0,24);if(!nm){toast('Pon tu nombre para escribir');ni.focus();return}LS.set('p29.chatn',nm)}
+  try{await window.P29_CHAT.send(nm,chatEmoji(),text.slice(0,280));if(ni)ni.remove();const mi=$('#chatmsg');if(mi&&mi.value.trim()===text)mi.value='';Snd.fx('tick');await chatPoll();renderChat(false)}
+  catch(e){toast(e&&e.message?String(e.message).slice(0,80):'No se ha podido enviar')}
+}
+
 // ---- Avisos grandes (remontadas, sondeo) ----
 let flashT=null;
 function flash(e,t,sub,snd){const el=$('#flash');if(!el)return;
@@ -907,7 +953,7 @@ function destapeHTML(){
     <table class="opt">${D.opt.map(o=>`<tr><td><b>${esc(PARTIES[o.i].s)}</b></td><td>📈 ${o.hi.e} ${esc(o.hi.n)} <b class="num">${o.hi.s[o.i]}</b></td><td>📉 ${o.lo.e} ${esc(o.lo.n)} <b class="num">${o.lo.s[o.i]}</b></td></tr>`).join('')}</table></section>`;
 }
 function modalOpen(){return !!($('#modal').innerHTML||$('#welcome').innerHTML)}
-function closeModal(){$('#modal').innerHTML='';clearTimeout(cerT.a);cerT.l.forEach(clearTimeout);cerT.l=[]}
+function closeModal(){if(CHAT.open){CHAT.open=false;setTimeout(()=>{chatSchedule();drawChatFab()},0)}$('#modal').innerHTML='';clearTimeout(cerT.a);cerT.l.forEach(clearTimeout);cerT.l=[]}
 function maybeDestape(){
   if(!locked()||LS.get('p29.dst',false)||modalOpen())return;const pl=players();if(pl.length<2)return;
   LS.set('p29.dst',true);const D=destapeData(pl);
@@ -1115,7 +1161,7 @@ function softDraw(){const a=document.activeElement;if(a&&$('#main').contains(a)&
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(pending)softDraw()},0)});
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;t.style.animation='none';void t.offsetWidth;t.style.animation='';clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 function saveMeLocal(){LS.set('p29.me',me)}
-function setTab(k,push){if(k==='provincias'){k='porra';ui.mapOpen=true;ui.map4=true}if(!VIEWS.includes(k))return;const changed=ui.tab!==k;ui.tab=k;ui.pick=null;ui.copyText=null;if(k==='porra'&&!locked())ui.step=me.t?4:(ui.step||1);
+function setTab(k,push){if(k==='provincias'){k='porra';ui.mapOpen=true;ui.map4=true}if(!VIEWS.includes(k))return;const changed=ui.tab!==k;ui.tab=k;setTimeout(()=>{try{drawChatFab()}catch(e){}},0);ui.pick=null;ui.copyText=null;if(k==='porra'&&!locked())ui.step=me.t?4:(ui.step||1);
   if(push){try{history.replaceState(null,'','#'+k)}catch(e){}}draw(changed);window.scrollTo({top:0,behavior:reduceMotion()?'auto':'smooth'});if(changed)Snd.fx('nav')}
 async function copy(text){try{await navigator.clipboard.writeText(text);ui.copyText=null;toast('Copiado');Snd.fx('pick');return true}catch(e){ui.copyText=text;draw();return false}}
 
@@ -1192,6 +1238,10 @@ document.addEventListener('click',e=>{
     case 'tab':setTab(t.dataset.v,true);break;
     case 'puscen':ui.scen='pu';ui.coal={};ui.pactName='';setTab('pacto',true);break;
     case 'modalclose':closeModal();break;
+    case 'chatopen':openChat();break;
+    case 'chatclose':closeChat();break;
+    case 'chatreact':chatSend(t.dataset.v);break;
+    case 'chatdel':if(window.P29_CHAT&&CHAT.host){window.P29_CHAT.del(+t.dataset.v).then(()=>{CHAT.msgs=CHAT.msgs.filter(m=>m.id!==+t.dataset.v);renderChat(true);toast('Mensaje borrado')}).catch(()=>toast('No se ha podido borrar'))}break;
     case 'fixsmall':if(locked())break;me.s=fixedSmall(me.s);ui.bigTouch=[];saveMeLocal();closeModal();if(me.t){saveMine()}else{drawPorra()}toast('Pequeños arreglados');break;
     case 'oddok':LS.set('p29.oddack',me.s.join(','));closeModal();{const ob=$('#oddbox');if(ob)ob.innerHTML=''}if(ui.tab==='porra'&&ui.step===4)drawPorra();break;
     case 'godestape':closeModal();setTab('ranking',true);setTimeout(()=>{const d=$('#destape');if(d)d.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'})},60);break;
@@ -1292,4 +1342,4 @@ async function initCaps(){
 }
 
 // ================= Arranque =================
-(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;else if(h==='provincias'){ui.tab='porra';ui.mapOpen=true;ui.map4=true}drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);loadExit();loadDirecto();setInterval(()=>{if(!document.hidden){loadExit();loadDirecto()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadExit();loadDirecto()}});$('#flash').addEventListener('click',()=>{$('#flash').hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal()});setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
+(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;else if(h==='provincias'){ui.tab='porra';ui.mapOpen=true;ui.map4=true}drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);loadExit();loadDirecto();setInterval(()=>{if(!document.hidden){loadExit();loadDirecto()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadExit();loadDirecto()}});$('#flash').addEventListener('click',()=>{$('#flash').hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML){if(CHAT.open)closeChat();else closeModal()}});document.addEventListener('submit',e=>{if(e.target&&e.target.id==='chatform'){e.preventDefault();const i=$('#chatmsg');chatSend(i?i.value:'')}});if(window.P29_CHAT){chatPoll().then(chatSchedule)}setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();

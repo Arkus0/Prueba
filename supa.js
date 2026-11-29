@@ -41,6 +41,13 @@
   };
   async function checkHost(){if(!hostKey)return false;if(hostOK!==null)return hostOK;try{hostOK=!!(await rpc('p29_check_host',{p_key:hostKey}))}catch(e){hostOK=false}return hostOK}
   var user={id:async function(){return pid},isOwner:checkHost,canEdit:checkHost,can:async function(){return Date.now()<Date.UTC(2026,10,29,20,0,0)},me:async function(){return {id:pid}}};
+  var CQ='p29_chat?select=id,uid,n,e,m,created_at';
+  window.P29_CHAT={uid:pid,isHost:checkHost,
+    list:async function(after){var q=after?CQ+'&id=gt.'+(+after)+'&order=id.asc&limit=100':CQ+'&order=id.desc&limit=80';var r;
+      try{r=await fetch(SB+'/rest/v1/'+q,{headers:H,cache:'no-store'})}catch(e){throw {code:'unavailable'}}
+      if(r.status===404||r.status===400){throw {code:'missing'}}if(!r.ok)throw {code:'unavailable'};var rows=await r.json();return after?rows:rows.reverse()},
+    send:function(n,e,m){return rpc('p29_chat_send',{p_id:pid,p_token:tok,p_n:n,p_e:e,p_m:m})},
+    del:function(id){return rpc('p29_chat_delete',{p_key:hostKey,p_msg:id})}};
   window.P29_WEB=true;
   var probe=null;
   function ready(){if(!probe)probe=(async function(){try{var c=new AbortController();var t=setTimeout(function(){c.abort()},7000);var r=await fetch(SB+'/rest/v1/p29_porras?select=id&limit=1',{headers:H,cache:'no-store',signal:c.signal});clearTimeout(t);return r.ok}catch(e){return false}})();return probe}
