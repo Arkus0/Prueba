@@ -448,7 +448,39 @@ ol.steps2 li::before{content:counter(s);display:flex;align-items:center;justify-
 .reacts{display:flex;gap:6px;overflow-x:auto;padding:8px 0 6px}.reacts button{flex:0 0 auto;font-size:22px;width:44px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06)}
 .chatin{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(6,10,23,.7);color:var(--ink);padding:0 12px;font-size:16px}
 #chatnick{margin-bottom:8px}
-.chatform{display:flex;gap:8px}.chatform .btn{flex:0 0 auto}
+.chatform{display:flex;gap:6px}.chatform .btn{flex:0 0 auto;padding-left:14px;padding-right:14px}
+.cbtn{flex:0 0 auto;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:22px;display:grid;place-items:center;cursor:pointer}
+.cbtn.busy{opacity:.5;animation:blink 1s infinite}
+.chatform .chatin{min-width:0;flex:1}
+.ct a{color:inherit;text-decoration:underline;word-break:break-all}
+.cimg{display:block;max-width:100%;max-height:280px;border-radius:12px;margin-top:6px}
+.cvid{display:block;width:100%;max-width:300px;max-height:340px;border-radius:12px;margin-top:6px;background:#000}
+.yt{position:relative;display:block;width:100%;max-width:260px;margin-top:6px;border:0;padding:0;border-radius:12px;overflow:hidden;cursor:pointer;background:#000}
+.yt img{display:block;width:100%}.yt span{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+.ytf{display:block;width:100%;max-width:280px;aspect-ratio:16/9;border:0;border-radius:12px;margin-top:6px}
+.cb{max-width:100%;min-width:0}.cm .cb:has(.cimg),.cm .cb:has(.cvid),.cm .cb:has(.yt),.cm .cb:has(.ytf){width:300px}
+.chatlist{min-height:120px}.reacts,.chatform,#chatnick{flex:0 0 auto}
+.chatform .snd2 .ico{display:none}@media (max-width:359px){.chatform .snd2 .lbl{display:none}.chatform .snd2 .ico{display:inline}.chatform .snd2{width:50px;padding:0}}
+.cb.cbst{background:none!important;border:0!important;padding:2px 0}
+.stk{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:10px 14px;border-radius:18px;background:var(--sc);color:#0b1330;box-shadow:0 6px 18px rgba(0,0,0,.35);transform-origin:50% 80%}
+.stk .se{font-size:38px;line-height:1}.stk b{font-family:var(--display);font-style:italic;font-weight:800;font-size:19px;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap}
+.a-shake{animation:stShake 1.2s ease-in-out infinite}.a-rise{animation:stRise 1.6s ease-in-out infinite}.a-bounce{animation:stBounce 1s ease-in-out infinite}
+.a-wobble{animation:stWob 1.8s ease-in-out infinite}.a-zoom{animation:stZoom 1.4s ease-in-out infinite}.a-splat{animation:stSplat 1.6s ease-in-out infinite}
+.a-honk{animation:stHonk 1.1s ease-in-out infinite}.a-drip{animation:stDrip 2s ease-in-out infinite}.a-pop{animation:stPop .9s ease-in-out infinite}
+@keyframes stShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}40%{transform:rotate(6deg)}60%{transform:rotate(-4deg)}80%{transform:rotate(3deg)}}
+@keyframes stRise{0%,100%{transform:translateY(4px)}50%{transform:translateY(-8px) rotate(-3deg)}}
+@keyframes stBounce{0%,100%{transform:scale(1)}30%{transform:scale(1.14,.9)}60%{transform:scale(.94,1.08) translateY(-6px)}}
+@keyframes stWob{0%,100%{transform:skewX(0)}25%{transform:skewX(-10deg)}75%{transform:skewX(10deg)}}
+@keyframes stZoom{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@keyframes stSplat{0%,70%,100%{transform:scale(1)}78%{transform:scale(1.25,.7)}86%{transform:scale(.9,1.1)}}
+@keyframes stHonk{0%,100%{transform:rotate(0) scale(1)}15%{transform:rotate(-8deg) scale(1.1)}30%{transform:rotate(8deg) scale(1.1)}45%{transform:rotate(0) scale(1)}}
+@keyframes stDrip{0%,100%{transform:translateY(0)}50%{transform:translateY(5px) scaleY(.96)}}
+@keyframes stPop{0%,100%{transform:scale(1)}50%{transform:scale(1.08) rotate(2deg)}}
+.stktray{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:8px;max-height:min(230px,34vh);overflow-y:auto;padding:8px 2px}
+.stktray[hidden]{display:none}
+.stktray button{border:0;background:rgba(255,255,255,.05);border-radius:14px;padding:8px 4px;cursor:pointer;min-width:0;min-height:86px;display:grid;place-items:center}
+.stktray .stk{animation:none;padding:6px 10px}.stktray .stk .se{font-size:26px}.stktray .stk b{font-size:14px;white-space:normal;text-align:center}
+
 
 .oddc{margin-top:12px;border:1px solid rgba(255,159,28,.55);background:rgba(255,159,28,.10);border-radius:14px;padding:12px 14px}
 .oddc b{color:#FFC37A}.oddc p{margin:6px 0 10px}

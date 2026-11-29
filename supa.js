@@ -47,7 +47,12 @@
       try{r=await fetch(SB+'/rest/v1/'+q,{headers:H,cache:'no-store'})}catch(e){throw {code:'unavailable'}}
       if(r.status===404||r.status===400){throw {code:'missing'}}if(!r.ok)throw {code:'unavailable'};var rows=await r.json();return after?rows:rows.reverse()},
     send:function(n,e,m){return rpc('p29_chat_send',{p_id:pid,p_token:tok,p_n:n,p_e:e,p_m:m})},
-    del:function(id){return rpc('p29_chat_delete',{p_key:hostKey,p_msg:id})}};
+    del:function(id){return rpc('p29_chat_delete',{p_key:hostKey,p_msg:id})},
+    upload:async function(file,ext){var path='m/'+pid+'/'+Date.now()+'-'+rnd(6)+'.'+ext;var r;
+      try{r=await fetch(SB+'/storage/v1/object/p29chat/'+path,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':file.type||'application/octet-stream','x-upsert':'false','cache-control':'31536000'},body:file})}catch(e){throw {code:'unavailable',message:'Sin conexión'}}
+      if(!r.ok){var m='';try{var j=await r.json();m=j.message||j.error||''}catch(e){}throw {code:(r.status===404||/bucket/i.test(m))?'nobucket':(r.status===413||/size|large/i.test(m))?'toobig':'invalid_argument',message:m}}
+      return path},
+    mediaURL:function(path){return SB+'/storage/v1/object/public/p29chat/'+path}};
   window.P29_WEB=true;
   var probe=null;
   function ready(){if(!probe)probe=(async function(){try{var c=new AbortController();var t=setTimeout(function(){c.abort()},7000);var r=await fetch(SB+'/rest/v1/p29_porras?select=id&limit=1',{headers:H,cache:'no-store',signal:c.signal});clearTimeout(t);return r.ok}catch(e){return false}})();return probe}
