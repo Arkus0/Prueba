@@ -55,7 +55,7 @@ const ICONS={
  sondeos:'<path d="M3 20h18"/><path d="M6 20v-7"/><path d="M11 20V5"/><path d="M16 20v-10"/><path d="M20.5 20v-4"/>',
  noticias:'<rect x="3" y="4" width="14" height="16" rx="2"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M7 8h6M7 12h6M7 16h4"/>',
  sala:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/>'};
-const TABS=[['pacto','Pactos'],['porra','Mi porra'],['provincias','Mapa'],['noticias','Noticias'],['sondeos','Sondeos'],['ranking','Ranking']];
+const TABS=[['pacto','Pactos'],['porra','Mi porra'],['noticias','Noticias'],['sondeos','Sondeos'],['ranking','Ranking']];
 const VIEWS=TABS.map(x=>x[0]).concat(['sala']);
 
 // ================= Utilidades =================
@@ -204,7 +204,7 @@ let localImports=LS.get('p29.imp',{})||{};
 let localRes=LS.get('p29.res',null);
 let sharedPorras=[],sharedRes=null;
 let db=null,user=null,myId=null,hostOK=false,writeOK=null,conn='loading';
-let ui={tab:'pacto',scen:null,coal:{},pactName:'',lastV:'idle',mapMode:'poll',sel:null,pick:null,sim:null,copyText:null,step:null,lastScen:null};
+let ui={tab:'pacto',scen:null,coal:{},pactName:'',lastV:'idle',mapMode:null,sel:null,pick:null,sim:null,copyText:null,step:null,lastScen:null};
 let resDraft=null,saving=false,pending=false,lastTicker='';
 
 function porraOK(p){return p&&sum(p.s)===TOTAL&&String(p.n||'').trim().length>0}
@@ -429,15 +429,14 @@ function drawPorra(){
     <p class="restline small muted" id="restline">${esc(restLine())}</p>
     <details class="fine" data-k="fine"${ui.fine?' open':''}><summary>Afinar todos los partidos uno a uno</summary>
     <div style="margin-top:10px">${sumBarHTML()}</div><div style="margin-top:6px">${rows}</div>
-    <p class="small muted" style="margin-top:12px">¿Prefieres ir provincia a provincia? Reparte cada una en el <button class="btn small" data-act="tab" data-v="provincias" style="min-height:32px;padding:4px 10px">Mapa</button> y luego pasa la suma aquí.</p>
+    <p class="small muted" style="margin-top:12px">¿Prefieres ir provincia a provincia? Reparte cada una en el <button class="btn small" data-act="gomap" style="min-height:32px;padding:4px 10px">mapa</button> del paso 3 y luego pasa la suma aquí.</p>
     <div class="row" style="margin-top:12px"><button class="btn small" data-act="frompoll">Volver a la encuesta</button><button class="btn small" data-act="zero">Todo a cero</button></div></details>`;
   }else if(ui.step===3){
     body=`<div class="stepttl"><h2>Duelos de provincias</h2><small>Paso 3 de 4</small></div>
     <p class="small muted">El mapa ya viene pintado como la encuesta. Elige quién gana en estos duelos (2 puntos por acierto) o sigue sin tocar nada.</p>
     <div class="duels">${BATTLE.map(([code,opts])=>{const k=PK[code];const p=PROV[k];const cur=me.w[k];return `<div class="duel"><div class="dh"><b>${esc(p[1])}</b><span>${p[3]} esc.</span></div><div class="dopts">${opts.map(id=>{const P=PARTIES[PI[id]];const on=cur===CH[PI[id]];return `<button class="dopt${on?' on':''}" style="--c:${P.c};--t:${txtOn(P.c)}" data-act="duel" data-k="${k}" data-p="${id}" aria-pressed="${on}">${esc(P.s)}</button>`}).join('')}</div></div>`}).join('')}</div>
-    <details class="fine" data-k="mapOpen"${ui.mapOpen||ui.pick?' open':''}><summary>Ver y cambiar las 52 provincias</summary>
-    ${mapHTML('me',me.w)}${legendHTML(me.w)}${pickerHTML('me')}
-    <div class="row" style="margin-top:12px"><button class="btn small" data-act="wpoll">Pintar como la encuesta</button><button class="btn small" data-act="wclear">Empezar de cero</button></div></details>`;
+    <details class="fine" data-k="mapOpen"${ui.mapOpen||ui.pick?' open':''}><summary>🗺️ Mapa de las 52 provincias</summary>
+    <div id="provzone">${provZoneHTML()}</div></details>`;
   }else{
     const ok=porraOK(me);const inDb=players().some(p=>p.mine&&!p.localOnly);nextLbl=null;
     const when=me.t?new Date(me.t).toLocaleString('es-ES',{timeZone:'Europe/Madrid',weekday:'long',hour:'2-digit',minute:'2-digit'}):'';
@@ -459,8 +458,10 @@ function drawPorra(){
     ${ok?'':`<p class="small" style="color:var(--bad);margin-top:8px">${!me.n.trim()?'Te falta el nombre (paso 1). ':''}${sum(me.s)!==TOTAL?'Los escaños tienen que sumar 350 (paso 2).':''}</p>`}
     ${ui.copyText?`<label class="lbl" for="copyarea" style="margin-top:10px">No he podido copiar: mantén pulsado y copia</label><textarea id="copyarea" readonly>${esc(ui.copyText)}</textarea>`:''}`}`;
   }
+  const mapc=ui.step!==4?'':lk?`<section class="card"><h2>🗺️ Mapa de las 52 provincias</h2><div id="provzone">${provZoneHTML()}</div></section>`
+    :`<section class="card"><details class="fine" data-k="map4"${ui.map4||ui.pick?' open':''}><summary>🗺️ Mapa: encuesta, grupo y tus provincias</summary><div id="provzone">${provZoneHTML()}</div></details></section>`;
   const nav=lk?'':`<div class="wiznav">${ui.step>1?`<button class="btn" data-act="step" data-v="${ui.step-1}">← Atrás</button>`:''}${nextLbl?`<button class="btn primary" id="wizNext" data-act="step" data-v="${ui.step+1}"${next?'':' disabled'}>${nextLbl} →</button>`:''}</div>`;
-  $('#main').innerHTML=`<section class="card">${prog}${body}</section>${nav}`;
+  $('#main').innerHTML=`<section class="card">${prog}${body}</section>${nav}${mapc}`;
 }
 function updateSum(){const el=$('#sumbar');if(el)el.outerHTML=sumBarHTML();const n=$('#wizNext');if(n&&ui.step===2)n.disabled=sum(me.s)!==TOTAL}
 
@@ -472,15 +473,21 @@ function seatsW(){return PROV.map((_,k)=>{const a=me.ps[k];if(!a)return '-';cons
 function psStats(){const ks=Object.keys(me.ps).map(Number);const tot=Array(NP).fill(0);let full=0,seats=0;ks.forEach(k=>{const a=me.ps[k];a.forEach((v,i)=>tot[i]+=v);seats+=sum(a);if(sum(a)===PROV[k][3])full++});return {full,seats,tot}}
 function modeW(m){if(m==='me')return me.w;if(m==='seats')return seatsW();if(m==='group')return groupW();if(m==='res'){const r=results();return r?r.w:'-'.repeat(NPROV)}return POLL_W}
 function mapOpt(m){if(m!=='seats')return null;return {sub:k=>{const a=me.ps[k];const n=PROV[k][3];if(!a)return n;const t=sum(a);return t===n?n:t+'/'+n},partial:k=>{const a=me.ps[k];return a&&sum(a)!==PROV[k][3]}}}
+function mapMode(){const m=ui.mapMode;if(m)return m;return locked()?(results()?'res':(players().length?'group':'me')):'me'}
 function mapBoxHTML(){
-  const m=ui.mapMode;const w=modeW(m);const r=results();const pl=players();
-  const modes=[['poll','Encuesta'],['seats','Mis escaños'],['me','Mis ganadores'],['group','Grupo'],['res','Resultado']];
-  return `<div class="modes" role="group" aria-label="Qué mapa ver">${modes.map(([k,l])=>`<button data-act="mapmode" data-v="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div>
+  const m=mapMode();const lk=locked();const r=results();const pl=players();const edit=m==='me'&&!lk;
+  const modes=[['me','Mis ganadores'],['poll','Encuesta'],['group','Grupo'],['res','Resultado'],['seats','Mis escaños']];
+  const top=`<div class="modes" role="group" aria-label="Qué mapa ver">${modes.map(([k,l])=>`<button data-act="mapmode" data-v="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div>`;
+  if(edit)return `${top}${mapHTML('me',me.w)}${legendHTML(me.w)}
+    <p class="small muted" style="margin-top:8px">Toca una provincia y elige quién gana (2 puntos por acierto). Para repartir sus escaños, pasa a «Mis escaños».</p>${pickerHTML('me')}
+    <div class="row" style="margin-top:12px"><button class="btn small" data-act="wpoll">Pintar como la encuesta</button><button class="btn small" data-act="wclear">Empezar de cero</button></div>`;
+  const w=modeW(m);
+  return `${top}
     ${m==='res'&&!r?'<p class="small muted" style="margin-top:8px">Aún no hay resultados. El anfitrión los mete en la Sala el domingo.</p>':''}
     ${m==='group'&&!pl.length?'<p class="small muted" style="margin-top:8px">Todavía no hay porras en la sala.</p>':''}
     ${m==='seats'&&!Object.keys(me.ps).length?'<p class="small muted" style="margin-top:8px">Aún no has repartido ninguna provincia: toca una para empezar.</p>':''}
     ${mapHTML('view',w,mapOpt(m))}${legendHTML(w)}
-    <p class="small muted" style="margin-top:8px">${m==='seats'?'Color: quien más escaños saca en tu reparto. Número: escaños (repartidos/total si está a medias).':'Color: partido más votado. Número: escaños en juego.'} Toca una provincia para repartir sus escaños.</p>`;
+    <p class="small muted" style="margin-top:8px">${m==='seats'?'Color: quien más escaños saca en tu reparto. Número: escaños (repartidos/total si está a medias).':'Color: partido más votado. Número: escaños en juego.'} ${lk?'Toca una provincia para ver el detalle.':'Toca una provincia para repartir sus escaños.'}</p>`;
 }
 function psSummaryHTML(){
   if(!Object.keys(me.ps).length)return '';const st=psStats();const done=st.full===NPROV;
@@ -500,7 +507,7 @@ function psRowsHTML(k){
 }
 function psBarHTML(k){const n=PROV[k][3];const t=sum(me.ps[k]||[]);const d=n-t;
   return `<div class="sumbar${d===0?' ok':''}" id="psum"><span>Repartidos <b class="num">${t}</b> / ${n}</span><span>${d===0?'¡Cuadra!':d>0?`Faltan ${d}`:`Sobran ${-d}`}</span></div>`}
-function drawProv(){
+function provZoneHTML(){
   const r=results();const pl=players();
   let det='';
   if(ui.sel!=null){const k=ui.sel;const p=PROV[k];const nm=ch=>{const i=CH.indexOf(ch);return i>=0?esc(PARTIES[i].s):'—'};
@@ -508,7 +515,7 @@ function drawProv(){
     const picks={};pl.forEach(x=>{const ch=x.w[k];if(ch!=='-')(picks[ch]=picks[ch]||[]).push(x.e+' '+esc(x.n))});
     det=`<section class="card" id="provdet"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><h2 style="margin:0">${esc(p[1])}</h2><div class="muted small" style="margin-top:4px">${esc(COMM[p[2]])} · ${p[3]} ${p[3]===1?'escaño':'escaños'} en juego</div></div><button class="btn small" data-act="tile" data-ctx="view" data-k="${k}">Cerrar</button></div>
     <h3 style="margin-top:14px">Tus escaños en ${esc(p[1])}</h3>
-    <p class="small muted" style="margin-bottom:8px">Toca un número y escríbelo, o usa + y −. Si cuadra, el que más saque queda como tu más votado aquí (lo puedes cambiar en Mi porra).</p>
+    <p class="small muted" style="margin-bottom:8px">Toca un número y escríbelo, o usa + y −. Si cuadra, el que más saque queda como tu más votado aquí (lo puedes cambiar en «Mis ganadores»).</p>
     ${psBarHTML(k)}<div style="margin-top:6px" id="psrows">${psRowsHTML(k)}</div>
     <div class="row" style="margin-top:12px"><button class="btn small" data-act="provnav" data-d="-1">← Anterior</button><button class="btn primary small wide" data-act="provnav" data-d="1">Siguiente provincia →</button></div>
     <div class="row" style="margin-top:8px"><button class="btn small danger" data-act="pclear"${me.ps[k]&&!locked()?'':' disabled'}>Vaciar ${esc(p[1])}</button></div>
@@ -516,8 +523,11 @@ function drawProv(){
     ${others?`<h3 style="margin-top:14px">Escaños que pone el grupo</h3>${others}`:''}
     ${Object.keys(picks).length?`<h3 style="margin-top:14px">Más votado según el grupo</h3>${Object.entries(picks).map(([ch,l])=>`<div class="small" style="margin-top:4px"><b>${nm(ch)}:</b> ${l.join(', ')}</div>`).join('')}`:''}
     </section>`}
-  $('#main').innerHTML=`<section class="card"><h2>Las 52 circunscripciones</h2><div id="mapbox">${mapBoxHTML()}</div></section>${det}${psSummaryHTML()}`;
+  if(mapMode()==='me'&&!locked())det='';
+  return `<div id="mapbox">${mapBoxHTML()}</div>${det}${psSummaryHTML()}`;
 }
+function drawProv(){const z=$('#provzone');if(z)z.innerHTML=provZoneHTML();else if(ui.tab==='porra')drawPorra()}
+
 function refreshProvLive(k){
   // Actualiza barra, mapa y resumen sin tocar las casillas donde se está escribiendo
   const a=me.ps[k];
@@ -527,7 +537,7 @@ function refreshProvLive(k){
   if(ui.mapMode!=='seats')ui.mapMode='seats';
   const mb=$('#mapbox');if(mb)mb.innerHTML=mapBoxHTML();
   const old=$('#pssum');const html=psSummaryHTML();
-  if(old){if(html)old.outerHTML=html;else old.remove()}else if(html)$('#main').insertAdjacentHTML('beforeend',html);
+  if(old){if(html)old.outerHTML=html;else old.remove()}else if(html){const z=$('#provzone');if(z)z.insertAdjacentHTML('beforeend',html)}
   const cl=document.querySelector('[data-act="pclear"]');if(cl)cl.disabled=!me.ps[k]||locked();
 }
 function setPS(k,i,v){const n=PROV[k][3];const a=(me.ps[k]||Array(NP).fill(0)).slice();a[i]=clampInt(v,0,n);if(sum(a)===0)delete me.ps[k];else me.ps[k]=a;return a[i]}
@@ -724,6 +734,11 @@ async function loadNews(force){
   catch(e){NEWS.st=NEWS.data?'ok':'err'}
   if(ui.tab==='noticias')drawNoticias();drawTicker();
 }
+function newsItemHTML(n){return `<a class="nitem" href="${esc(n.u)}" target="_blank" rel="noopener"><span class="nsrc">${esc(n.s)}</span><span class="ntime">${esc(fmtAgo(n.d))}</span><b>${esc(n.t)}</b></a>`}
+function newsListHTML(list,top){
+  if(top>0&&top<list.length)return `<h3 style="margin-top:0">Lo último de cada medio</h3><div class="news">${list.slice(0,top).map(newsItemHTML).join('')}</div><h3 style="margin-top:18px">Más titulares</h3><div class="news">${list.slice(top).map(newsItemHTML).join('')}</div>`;
+  return `<div class="news">${list.slice().sort((a,b)=>(b.d||0)-(a.d||0)).map(newsItemHTML).join('')}</div>`;
+}
 function drawNoticias(){
   if(!window.P29_WEB){$('#main').innerHTML=`<section class="card"><h2>Noticias del 29N</h2><p class="small muted">Los titulares en directo funcionan en la versión web del pactómetro.</p><div class="row" style="margin-top:12px"><a class="btn primary wide" href="https://pactometro-29n.vercel.app/#noticias" target="_blank" rel="noopener">Abrir las noticias</a></div></section>`;return}
   if(!NEWS.data&&NEWS.st==='idle')setTimeout(()=>loadNews(),0);
@@ -731,10 +746,10 @@ function drawNoticias(){
   const list=items.filter(i=>sel==='all'||i.s===sel);const down=d&&d.fuentes?d.fuentes.filter(f=>!f.ok).map(f=>f.s):[];
   $('#main').innerHTML=`<section class="card">
     <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0">Noticias del 29N</h2><button class="btn small" data-act="newsref"${NEWS.st==='loading'?' disabled':''}>${NEWS.st==='loading'?'Cargando…':'Actualizar'}</button></div>
-    <p class="small muted" style="margin-top:8px">Titulares sobre las elecciones de los principales medios, de todas las líneas editoriales. Se actualiza sola cada dos minutos; toca un titular para leerlo en su web.${d?' Última actualización: '+new Date(d.at).toLocaleTimeString('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'})+'.':''}</p>
-    ${Object.keys(counts).length?`<div class="qchips"><button class="chip ${sel==='all'?'sel':'ghost'}" data-act="newssrc" data-v="all">Todos · ${items.length}</button>${Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<button class="chip ${sel===s?'sel':'ghost'}" data-act="newssrc" data-v="${esc(s)}">${esc(s)} · ${n}</button>`).join('')}</div>`:''}
+    <p class="small muted" style="margin-top:8px">Titulares de los principales medios, de todas las líneas editoriales y con el mismo peso: como mucho 6 por medio, y tantos de medios progresistas como de conservadores. Se actualiza sola cada dos minutos; toca un titular para leerlo en su web.${d?' Última actualización: '+new Date(d.at).toLocaleTimeString('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'})+'.':''}</p>
+    ${Object.keys(counts).length?`<div class="qchips"><button class="chip ${sel==='all'?'sel':'ghost'}" data-act="newssrc" data-v="all">Todos · ${items.length}</button>${Object.entries(counts).sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([s,n])=>`<button class="chip ${sel===s?'sel':'ghost'}" data-act="newssrc" data-v="${esc(s)}">${esc(s)} · ${n}</button>`).join('')}</div>`:''}
   </section>
-  <section class="card">${!d?(NEWS.st==='err'?'<p class="muted">No he podido traer las noticias. Prueba con Actualizar en un momento.</p>':'<p class="muted">Cargando titulares…</p>'):list.length?`<div class="news">${list.map(n=>`<a class="nitem" href="${esc(n.u)}" target="_blank" rel="noopener"><span class="nsrc">${esc(n.s)}</span><span class="ntime">${esc(fmtAgo(n.d))}</span><b>${esc(n.t)}</b></a>`).join('')}</div>`:'<p class="muted">Ahora mismo no hay titulares sobre las elecciones.</p>'}
+  <section class="card">${!d?(NEWS.st==='err'?'<p class="muted">No he podido traer las noticias. Prueba con Actualizar en un momento.</p>':'<p class="muted">Cargando titulares…</p>'):list.length?newsListHTML(list,sel==='all'?(+d.top||0):0):'<p class="muted">Ahora mismo no hay titulares sobre las elecciones.</p>'}
   ${down.length?`<p class="note">Sin respuesta ahora mismo: ${esc(down.join(', '))}.</p>`:''}</section>
   <section class="card"><h2>Datos oficiales</h2><p class="small muted">El escrutinio oficial lo publica el Ministerio del Interior.</p><div class="row" style="margin-top:10px"><a class="btn wide" href="https://29neleccionesgenerales.es" target="_blank" rel="noopener">29neleccionesgenerales.es</a></div></section>`;
 }
@@ -858,7 +873,7 @@ function softDraw(){const a=document.activeElement;if(a&&$('#main').contains(a)&
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(pending)softDraw()},0)});
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;t.style.animation='none';void t.offsetWidth;t.style.animation='';clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 function saveMeLocal(){LS.set('p29.me',me)}
-function setTab(k,push){if(!VIEWS.includes(k))return;const changed=ui.tab!==k;ui.tab=k;ui.pick=null;ui.copyText=null;if(k==='porra'&&!locked())ui.step=me.t?4:(ui.step||1);
+function setTab(k,push){if(k==='provincias'){k='porra';ui.mapOpen=true;ui.map4=true}if(!VIEWS.includes(k))return;const changed=ui.tab!==k;ui.tab=k;ui.pick=null;ui.copyText=null;if(k==='porra'&&!locked())ui.step=me.t?4:(ui.step||1);
   if(push){try{history.replaceState(null,'','#'+k)}catch(e){}}draw(changed);window.scrollTo({top:0,behavior:reduceMotion()?'auto':'smooth'});if(changed)Snd.fx('nav')}
 async function copy(text){try{await navigator.clipboard.writeText(text);ui.copyText=null;toast('Copiado');Snd.fx('pick');return true}catch(e){ui.copyText=text;draw();return false}}
 
@@ -958,14 +973,15 @@ document.addEventListener('click',e=>{
     case 'wa':if(!porraOK(me)||locked()){e.preventDefault();break}if(!me.t)saveMine();break;
     case 'copycode':{if(!me.t){me.t=Date.now();saveMeLocal()}copy(encodePorra(cleanPorra(me)));break}
     case 'ppreset':{me.s=porraPreset(t.dataset.v);refreshPorraLive();const l=(PORRA_PRESETS.find(x=>x[0]===t.dataset.v)||[0,''])[1];toast(t.dataset.v==='dados'?'🎲 ¡Dados tirados! Retócalo a tu gusto':'Cargada: '+l);Snd.fx(t.dataset.v==='dados'?'roll':'pick');break}
-    case 'duel':{const k=+t.dataset.k;me.w=me.w.slice(0,k)+CH[PI[t.dataset.p]]+me.w.slice(k+1);saveMeLocal();t.closest('.dopts').querySelectorAll('.dopt').forEach(b=>{const on=b===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});Snd.fx('pick');break}
+    case 'duel':{const k=+t.dataset.k;me.w=me.w.slice(0,k)+CH[PI[t.dataset.p]]+me.w.slice(k+1);saveMeLocal();t.closest('.dopts').querySelectorAll('.dopt').forEach(b=>{const on=b===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});{const mb=$('#mapbox');if(mb&&mapMode()==='me'&&!locked())mb.innerHTML=mapBoxHTML()}Snd.fx('pick');break}
     case 'scq':ui.scen=t.dataset.v;drawPacto();Snd.fx('whoosh');break;
     case 'newsref':loadNews(true);break;
     case 'newssrc':NEWS.src=t.dataset.v;drawNoticias();Snd.fx('nav');break;
     case 'trk':ui.trk=t.dataset.v;drawSondeos();Snd.fx('nav');break;
     case 'psort':ui.psort=t.dataset.v;drawSondeos();Snd.fx('nav');break;
     case 'pollscen':ui.scen='poll:'+t.dataset.v;ui.coal={};ui.pactName='';setTab('pacto',true);break;
-    case 'mapmode':ui.mapMode=t.dataset.v;{const mb=$('#mapbox');if(mb)mb.innerHTML=mapBoxHTML();else drawProv()}Snd.fx('nav');break;
+    case 'mapmode':ui.mapMode=t.dataset.v;ui.pick=null;drawProv();Snd.fx('nav');break;
+    case 'gomap':ui.step=3;ui.mapOpen=true;ui.mapMode='seats';ui.pick=null;drawPorra();Snd.fx('nav');setTimeout(()=>{const z=$('#provzone');if(z)z.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'})},30);break;
     case 'provnav':{const k=((ui.sel??-1)+(+t.dataset.d)+NPROV)%NPROV;ui.sel=k;drawProv();Snd.fx('pick');setTimeout(()=>{const c=$('#provdet');if(c)c.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'})},30);break}
     case 'pclear':if(ui.sel!=null&&!locked()){delete me.ps[ui.sel];saveMeLocal();drawProv();toast('Provincia vaciada')}break;
     case 'psuse':{const st=psStats();if(st.full!==NPROV||locked())break;me.s=st.tot.slice();saveMeLocal();toast(me.t?'Escaños actualizados: entrega otra vez tu porra':'Escaños pasados a tu porra');Snd.fx('save');ui.step=4;setTab('porra',true);break}
@@ -1001,7 +1017,7 @@ document.addEventListener('focusin',e=>{const t=e.target;if(/^(INPUT|TEXTAREA)$/
   if(t.classList&&t.classList.contains('seatin')){const v0=t.value;try{t.select()}catch(_){}setTimeout(()=>{if(t.value===v0&&document.activeElement===t)try{t.select()}catch(_){}},0)}});
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName))document.body.classList.remove('typing')},0));
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details.fine')&&d.dataset.k)ui[d.dataset.k]=d.open},true);
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==ui.tab)setTab(h,false)});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((VIEWS.includes(h)&&h!==ui.tab)||h==='provincias')setTab(h,false)});
 // La música arranca con el primer toque si el jugador la dejó puesta
 const unlock=()=>{if(Snd.wanted&&!Snd.playing&&!document.hidden)Snd.start()};
 window.addEventListener('pointerup',unlock);window.addEventListener('keydown',unlock);
@@ -1026,4 +1042,4 @@ async function initCaps(){
 }
 
 // ================= Arranque =================
-(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
+(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;else if(h==='provincias'){ui.tab='porra';ui.mapOpen=true;ui.map4=true}drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
