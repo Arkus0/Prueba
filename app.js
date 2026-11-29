@@ -223,15 +223,18 @@ function players(){
 function scenList(){
   const L=[];const ri=resultsInfo();
   if(ri)L.push({k:'res',l:'Resultado'+(ri.r.x!=null&&ri.r.x<100?` (${fmt(ri.r.x)} % escrutado)`:'')});
+  if(EXIT.data){L.push({k:'pu',l:'A pie de urna ('+exitName()+')'});if(EXIT.data.fuentes.length>1)EXIT.data.fuentes.forEach((f,i)=>L.push({k:'pu:'+i,l:'Pie de urna '+f.f+(f.c?' · '+f.c:'')}))}
   L.push({k:'poll',l:'Media de encuestas (23-N)'});
   POLLS.filter(p=>hasSeats(p)&&p.s.PSOE!=null).forEach(p=>L.push({k:'poll:'+p.id,l:'Sondeo '+p.f+' · '+p.c}));
   const pl=players();if(pl.length>=2)L.push({k:'avg',l:'Porra media del grupo'});
   if(porraOK(me))L.push({k:'me',l:'Mi porra'});
-  pl.filter(p=>!p.mine).forEach(p=>L.push({k:'p:'+p.id,l:'Porra de '+p.e+' '+p.n}));
+  if(locked())pl.filter(p=>!p.mine).forEach(p=>L.push({k:'p:'+p.id,l:'Porra de '+p.e+' '+p.n}));
   return L;
 }
 function scenSeats(k){
   if(k==='res'){const r=results();if(r)return r.s}
+  if(k==='pu'){const s=exitSeats();if(s)return s}
+  if(k&&k.startsWith('pu:')){const s=exitSeats(+k.slice(3));if(s)return s}
   if(k==='avg'){const pl=players();if(pl.length)return avgSeats(pl)}
   if(k==='me'&&porraOK(me))return me.s.slice();
   if(k&&k.startsWith('poll:')){const p=POLLS.find(x=>'poll:'+x.id===k);if(p)return pollFull(p)}
@@ -251,15 +254,19 @@ function drawHeader(){
   const st=conn==='live'?`<span class="pill live">${pl} ${pl===1?'porra':'porras'} en la sala</span>`:conn==='stale'?'<span class="pill warn">La sala no responde</span>':`<span class="pill">${pl} ${pl===1?'porra':'porras'}</span>`;
   $('#sub').innerHTML=`<span class="pill">Generales 29N · mayoría 176</span>${cd}${st}`;
   const r=results();
-  $('#banner').innerHTML=r?`<div class="lower"><div class="tag">${r.x!=null&&r.x<100?'Escrutinio':'Resultado'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
+  const ex=!r&&EXIT.data?exitSeats():null;
+  $('#banner').innerHTML=!r&&ex?`<div class="lower"><div class="tag">Pie de urna</div><div class="body"><b class="num">${esc(topLine(ex,4))}</b><small class="lsub">20:00 · ${esc(exitName())}</small></div></div>`:r?`<div class="lower"><div class="tag">${r.x!=null&&r.x<100?'Escrutinio':'Resultado'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
   drawTicker();drawSnd();
+  try{checkRemontada();maybeDestape();maybeCeremony()}catch(e){}
 }
 function tickerItems(){
   const items=[];const r=results();const pl=players();
   if(r){items.push(`${r.x!=null?`Escrutado ${fmt(r.x)} %`:'Resultados'}: ${topLine(r.s)}`);const rk=ranking().pl;if(rk[0])items.push(`Lidera la porra ${rk[0].e} ${rk[0].n} con ${rk[0].sc.total} puntos`)}
+  else if(EXIT.data){items.push(`A pie de urna (${exitName()}): ${exitLine()}`);const rk=ranking().pl;if(rk[0])items.push(`Con el sondeo lidera la porra ${rk[0].e} ${rk[0].n}`);items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran a las 21:00')}
   else{items.push(`Media de encuestas: ${topLine(POLL_SEATS)}`);{const sp=POLLS.filter(p=>ppvoxOf(p));items.push(`PP + Vox suman mayoría en ${sp.filter(p=>ppvoxOf(p).m>=MAJ).length} de ${sp.length} sondeos finales; el CIS da ganador al PSOE`)}items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran el domingo a las 21:00')}
   if(NEWS.data&&NEWS.data.items)NEWS.data.items.slice(0,4).forEach(n=>items.push(n.s+': '+n.t));
-  pl.slice(0,14).forEach(p=>{let b=null;PARTIES.forEach((P,i)=>{const d=p.s[i]-POLL_SEATS[i];if(!b||Math.abs(d)>Math.abs(b.d))b={P,i,d}});
+  if(!locked())pl.slice(0,14).forEach(p=>items.push(`${p.e} ${p.n} ya ha entregado su porra: se destapa a las 21:00`));
+  else pl.slice(0,14).forEach(p=>{let b=null;PARTIES.forEach((P,i)=>{const d=p.s[i]-POLL_SEATS[i];if(!b||Math.abs(d)>Math.abs(b.d))b={P,i,d}});
     items.push(b&&b.d!==0?`${p.e} ${p.n} da a ${b.P.s} ${p.s[b.i]} escaños, ${Math.abs(b.d)} ${b.d>0?'más':'menos'} que la encuesta`:`${p.e} ${p.n} copia la encuesta al escaño: riesgo cero`)});
   if(!pl.length)items.push('Aún no hay porras: estrena tú el ranking');
   items.push('350 escaños · mayoría absoluta en 176');
@@ -446,6 +453,7 @@ function drawPorra(){
     <div class="card" style="margin-top:14px;background:rgba(6,10,23,.45)">
       <div class="summary">${miniHemi(me.s)}<div><div style="font-size:20px;font-weight:800">${me.e} ${esc(me.n.trim()||'Sin nombre')}</div><div class="small muted" style="margin-top:2px">${esc(topLine(me.s,5))}</div><div class="small muted">Participación ${fmt(me.p)} %</div></div></div>
       ${(()=>{const [pe,pl]=porraPersona(me.s);return `<div class="persona"><span class="pe">${pe}</span><div><small class="muted">Tu perfil de porrista</small><br><b>${pl}</b></div></div>`})()}
+      ${porraOK(me)?'<div class="row" style="margin-top:12px"><button class="btn small" data-act="porraimg">📸 Mi porra en imagen</button></div>':''}
       ${me.t?`<div style="margin-top:10px"><span class="done-badge">✓ ${inDb?'En la sala':'Guardada en tu móvil'} · ${esc(when)}</span></div>`:''}
     </div>
     ${lk?'<p class="small muted" style="margin-top:12px">Las porras ya están cerradas: tu porra queda como está. Mira el Ranking.</p>':`
@@ -511,8 +519,8 @@ function provZoneHTML(){
   const r=results();const pl=players();
   let det='';
   if(ui.sel!=null){const k=ui.sel;const p=PROV[k];const nm=ch=>{const i=CH.indexOf(ch);return i>=0?esc(PARTIES[i].s):'—'};
-    const others=pl.filter(x=>!x.mine&&x.ps&&x.ps[k]).map(x=>`<div class="small" style="margin-top:4px"><b>${x.e} ${esc(x.n)}:</b> ${esc(topLine(x.ps[k],8))}</div>`).join('');
-    const picks={};pl.forEach(x=>{const ch=x.w[k];if(ch!=='-')(picks[ch]=picks[ch]||[]).push(x.e+' '+esc(x.n))});
+    const others=pl.filter(x=>locked()&&!x.mine&&x.ps&&x.ps[k]).map(x=>`<div class="small" style="margin-top:4px"><b>${x.e} ${esc(x.n)}:</b> ${esc(topLine(x.ps[k],8))}</div>`).join('');
+    const picks={};pl.filter(x=>locked()||x.mine).forEach(x=>{const ch=x.w[k];if(ch!=='-')(picks[ch]=picks[ch]||[]).push(x.e+' '+esc(x.n))});
     det=`<section class="card" id="provdet"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><h2 style="margin:0">${esc(p[1])}</h2><div class="muted small" style="margin-top:4px">${esc(COMM[p[2]])} · ${p[3]} ${p[3]===1?'escaño':'escaños'} en juego</div></div><button class="btn small" data-act="tile" data-ctx="view" data-k="${k}">Cerrar</button></div>
     <h3 style="margin-top:14px">Tus escaños en ${esc(p[1])}</h3>
     <p class="small muted" style="margin-bottom:8px">Toca un número y escríbelo, o usa + y −. Si cuadra, el que más saque queda como tu más votado aquí (lo puedes cambiar en «Mis ganadores»).</p>
@@ -645,7 +653,7 @@ function drawSondeos(){
   const ppS=POLLS.filter(p=>p.s.PP!=null).map(p=>midv(p.s.PP));
   const sort=ui.psort||'ppvox';const list=POLLS.slice().sort(sort==='fecha'?(a,b)=>b.pub-a.pub:sort==='psoe'?(a,b)=>(midv(b.s.PSOE)||0)-(midv(a.s.PSOE)||0):(a,b)=>((ppvoxOf(b)||{m:0}).m-(ppvoxOf(a)||{m:0}).m));
   const trk=ui.trk||'s2';
-  $('#main').innerHTML=`<section class="card">
+  $('#main').innerHTML=`${exitCardHTML()}<section class="card">
     <h2>Los últimos sondeos</h2>
     <p class="small muted">Lo último publicado antes de la veda: la ley prohíbe difundir encuestas los cinco días previos a la votación (del 24 al 28 de noviembre). ${POLLS.length} estudios de ${new Set(POLLS.map(p=>p.f.split(' ')[0])).size} institutos.</p>
     <div class="kpis">
@@ -705,7 +713,7 @@ function refreshPorraLive(skipInputs){
 function partLabel(p){return p<60?'Domingo de sofá y mantita':p<66?'Tirando a floja':p<70?'Normalita, como siempre':p<74?'Bastante movilización':p<78?'Colas en los colegios':'Participación histórica'}
 function porraPersona(s){const d=s.reduce((a,v,i)=>a+Math.abs(v-POLL_SEATS[i]),0);if(d<=8)return ['📋','Clon de la encuesta'];if(d<=24)return ['🧐','Demóscopo prudente'];if(d<=50)return ['🔮','Visionario'];return ['💥','Kamikaze electoral']}
 function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
-function scqHTML(k){const q=[];if(resultsInfo())q.push(['res','🗳️ Resultado']);q.push(['poll','📊 Media']);if(porraOK(me))q.push(['me','✏️ Mi porra']);if(players().length>=2)q.push(['avg','👥 El grupo']);
+function scqHTML(k){const q=[];if(resultsInfo())q.push(['res','🗳️ Resultado']);if(EXIT.data)q.push(['pu','📺 Pie de urna']);q.push(['poll','📊 Media']);if(porraOK(me))q.push(['me','✏️ Mi porra']);if(players().length>=2)q.push(['avg','👥 El grupo']);
   return `<div class="scq">${q.map(([kk,l])=>`<button class="chip ${k===kk?'sel':'ghost'}" data-act="scq" data-v="${kk}">${l}</button>`).join('')}</div>`}
 function canExact(seats){const reach=new Set([0]);seats.forEach(v=>{if(!v)return;[...reach].forEach(r=>{if(r+v<=MAJ)reach.add(r+v)})});return reach.has(MAJ)}
 function retosOf(seats,coal){
@@ -754,9 +762,189 @@ function drawNoticias(){
   <section class="card"><h2>Datos oficiales</h2><p class="small muted">El escrutinio oficial lo publica el Ministerio del Interior.</p><div class="row" style="margin-top:10px"><a class="btn wide" href="https://29neleccionesgenerales.es" target="_blank" rel="noopener">29neleccionesgenerales.es</a></div></section>`;
 }
 
+// ================= Noche electoral: pie de urna, remontadas, destape, ceremonia, imagen =================
+const EXIT_FROM=Date.UTC(2026,10,29,18,55,0); // 19:55 en Madrid: empieza a mirar si hay sondeo a pie de urna
+const PU_T=Date.UTC(2026,10,29,19,0,0);       // 20:00 en Madrid: salen los sondeos a pie de urna en la tele
+let EXIT={data:null,sig:''};
+function exitClean(d){
+  if(!d||!Array.isArray(d.fuentes))return null;
+  const okv=v=>(typeof v==='number'&&v>=0&&v<=TOTAL)||(Array.isArray(v)&&v.length===2&&v.every(x=>typeof x==='number'&&x>=0&&x<=TOTAL));
+  const f=d.fuentes.filter(x=>x&&x.s&&typeof x.s==='object').map(x=>({f:String(x.f||'Sondeo').slice(0,40),c:String(x.c||'').slice(0,60),nota:String(x.nota||'').slice(0,240),
+    s:Object.fromEntries(Object.entries(x.s).filter(([k,v])=>PI[k]!=null&&okv(v)))})).filter(x=>Object.keys(x.s).length>=2);
+  return f.length?{at:+d.at||0,fuentes:f}:null;
+}
+async function loadExit(){
+  if(!window.P29_WEB||Date.now()<EXIT_FROM)return;
+  try{const r=await fetch('/sondeo.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=exitClean(await r.json());if(!d)return;
+    const sig=JSON.stringify(d.fuentes);if(sig===EXIT.sig)return;
+    const first=!EXIT.data;EXIT.data=d;EXIT.sig=sig;
+    if(!results()){if(first){ui.scen='pu';flash('🗳️','¡Sondeo a pie de urna!',exitLine(),'maj');confetti(['#FFC83D','#7FB2FF','#FF3B4E'])}else toast('Sondeo a pie de urna actualizado')}
+    softDraw();
+  }catch(e){}
+}
+function exitSeats(i){const d=EXIT.data;if(!d)return null;
+  if(i!=null){const f=d.fuentes[i];return f?pollFull({s:f.s}):null}
+  const acc={},cnt={};d.fuentes.forEach(f=>Object.entries(f.s).forEach(([k,v])=>{acc[k]=(acc[k]||0)+midv(v);cnt[k]=(cnt[k]||0)+1}));
+  const s={};Object.keys(acc).forEach(k=>s[k]=acc[k]/cnt[k]);return pollFull({s});
+}
+function exitLine(){const s=exitSeats();return s?topLine(s,5):''}
+function exitName(){const d=EXIT.data;if(!d)return '';const n=d.fuentes.length;return n===1?d.fuentes[0].f+(d.fuentes[0].c?' · '+d.fuentes[0].c:''):`media de ${n} sondeos`}
+function exitCardHTML(){
+  const d=EXIT.data;if(!d)return '';const avg=exitSeats();
+  const ids=PARTIES.map(P=>P.id).filter(id=>d.fuentes.some(f=>f.s[id]!=null)).sort((a,b)=>avg[PI[b]]-avg[PI[a]]);
+  const multi=d.fuentes.length>1;
+  return `<section class="card exitc"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0">A pie de urna · 20:00</h2><span class="pill live">Nuevo</span></div>
+    <p class="small muted" style="margin-top:6px">Sondeos de las televisiones y radios al cerrar los colegios. ${multi?'La media es la que mueve el ranking hasta que llegue el escrutinio.':'Mueve el ranking hasta que llegue el escrutinio.'}</p>
+    ${miniBar(avg)}
+    <div class="dtw"><table class="pt"><thead><tr><th>Partido</th>${d.fuentes.map(f=>`<th>${esc(f.f)}${f.c?`<small>${esc(f.c)}</small>`:''}</th>`).join('')}${multi?'<th>Media</th>':''}</tr></thead>
+    <tbody>${ids.map(id=>{const P=PARTIES[PI[id]];return `<tr><td><i style="background:${P.c}"></i>${esc(P.s)}</td>${d.fuentes.map(f=>`<td class="num">${f.s[id]!=null?fmtS(f.s[id]):'—'}</td>`).join('')}${multi?`<td class="num"><b>${avg[PI[id]]}</b></td>`:''}</tr>`}).join('')}</tbody></table></div>
+    ${d.fuentes.filter(f=>f.nota).map(f=>`<p class="note">${esc(f.f)}: ${esc(f.nota)}</p>`).join('')}
+    <div class="row" style="margin-top:10px"><button class="btn small primary" data-act="puscen">Llevar al pactómetro</button><button class="btn small" data-act="tab" data-v="ranking">Ver el ranking</button></div></section>`;
+}
+
+// ---- Avisos grandes (remontadas, sondeo) ----
+let flashT=null;
+function flash(e,t,sub,snd){const el=$('#flash');if(!el)return;
+  el.innerHTML=`<span class="fe">${e}</span><div><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`;
+  el.hidden=false;el.classList.remove('in');void el.offsetWidth;el.classList.add('in');if(snd)Snd.fx(snd);buzz([40,30,90]);
+  clearTimeout(flashT);flashT=setTimeout(()=>{el.hidden=true},5600)}
+
+// ---- Remontadas: compara el orden del ranking con el anterior ----
+let RK=null;
+function checkRemontada(){
+  const {pl,real,pu,ref}=ranking();const mode=real?'real':pu?'pu':'';
+  const ids=pl.map(p=>String(p.id));const rs=mode?ref.s.join(',')+'|'+(ref.p??'')+'|'+ref.w:'';
+  if(!mode||pl.length<2){RK=mode?{mode,ids,rs}:null;return}
+  if(!RK||performance.now()<9000){RK={mode,ids,rs};return} // al abrir la app, sin avisos mientras llegan los datos
+  const prev=RK;RK={mode,ids,rs};
+  if(prev.mode===mode&&prev.rs===rs)return; // solo avisa si cambian los datos (sondeo o escrutinio), no si entra una porra
+  const L=pl[0];const nm=p=>p.mine?'Tú':p.n;
+  if(prev.mode!==mode){if(mode==='real')flash('📊','¡Llega el escrutinio!',`${L.mine?'Vas primero':'Lidera '+L.e+' '+L.n} con ${L.sc.total} puntos`,'maj');return}
+  if(prev.ids.join('|')===ids.join('|'))return;
+  if(prev.ids[0]!==ids[0]){const old=pl.find(p=>String(p.id)===prev.ids[0]);
+    flash('👑',L.mine?'¡Te pones líder!':`¡${L.n} se pone líder!`,old?`${old.mine?'Te adelanta':'Adelanta a '+old.e+' '+old.n} · ${L.sc.total} puntos`:`${L.sc.total} puntos`,'maj');
+    confetti(['#FFC83D','#FFFFFF','#FF9F1C']);return}
+  let best=null;pl.forEach((p,i)=>{const j=prev.ids.indexOf(String(p.id));if(j>i&&(!best||j-i>best.d))best={p,i,d:j-i}});
+  if(best){const passed=pl[best.i+1];flash('📈',best.p.mine?`¡Subes al ${best.i+1}º!`:`${best.p.n} sube al ${best.i+1}º`,passed?`${passed.mine?'Te adelanta a ti':'Adelanta a '+passed.e+' '+passed.n}`:'','save')}
+}
+
+// ---- El destape (desde las 21:00) ----
+function lateBadge(p){return p.t>PU_T&&p.t<=LOCK?'<span class="tag2 warn2" title="Entregada o retocada después de los sondeos a pie de urna de las 20:00">🕗 tras las 20:00</span>':''}
+function destapeData(pl){
+  const n=pl.length;const avg=avgSeats(pl);const dist=(a,b)=>a.reduce((x,v,i)=>x+Math.abs(v-(b[i]||0)),0);
+  let rare=null;pl.forEach(p=>{const d=dist(p.s,avg);if(!rare||d>rare.d)rare={p,d}});
+  let twins=null;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const d=dist(pl[i].s,pl[j].s);if(!twins||d<twins.d)twins={a:pl[i],b:pl[j],d}}
+  const wins={};pl.forEach(p=>{const w=PARTIES[argmax(p.s)].s;wins[w]=(wins[w]||0)+1});
+  const pv=pl.filter(p=>p.s[PI.PP]+p.s[PI.VOX]>=MAJ).length;
+  const opt=['PP','PSOE','VOX','FA'].map(id=>{const i=PI[id];return {i,hi:pl.reduce((x,y)=>y.s[i]>x.s[i]?y:x),lo:pl.reduce((x,y)=>y.s[i]<x.s[i]?y:x)}});
+  return {n,avg,rare,twins,wins,pv,opt};
+}
+function destapeHTML(){
+  const pl=players();if(!locked()||pl.length<2)return '';const D=destapeData(pl);const cols=['PP','PSOE','VOX','FA'];
+  const rest=s=>TOTAL-cols.reduce((a,id)=>a+(s[PI[id]]||0),0);
+  const winTxt=Object.entries(D.wins).sort((a,b)=>b[1]-a[1]).map(([s,c])=>`${s} ${c}`).join(' · ');
+  const rows=pl.map(p=>`<tr${p.mine?' class="me"':''}><td><span class="dn">${p.e} ${esc(p.n)}</span>${lateBadge(p)}</td>${cols.map(id=>`<td class="num">${p.s[PI[id]]}</td>`).join('')}<td class="num">${rest(p.s)}</td></tr>`).join('');
+  return `<section class="card" id="destape"><h2>🔓 El destape</h2><p class="small muted">Porras cerradas: esto es lo que ha puesto cada uno.</p>
+    <div class="dstats"><div><b class="num">${esc(winTxt)}</b><small>¿quién gana?</small></div><div><b class="num">${D.pv} de ${D.n}</b><small>ven a PP + Vox en 176</small></div></div>
+    <div class="dtw"><table class="dt"><thead><tr><th>Porra</th>${cols.map(id=>`<th><i style="background:${PARTIES[PI[id]].c}"></i>${esc(PARTIES[PI[id]].s)}</th>`).join('')}<th>Resto</th></tr></thead>
+    <tbody>${rows}<tr class="avg"><td>👥 Media</td>${cols.map(id=>`<td class="num">${D.avg[PI[id]]}</td>`).join('')}<td class="num">${rest(D.avg)}</td></tr></tbody></table></div>
+    <div class="award"><span class="e">🦄</span><div><b>La más original:</b> ${D.rare.p.e} ${esc(D.rare.p.n)}<div class="small muted">se aleja ${D.rare.d} escaños de la media del grupo</div></div></div>
+    <div class="award"><span class="e">👯</span><div><b>Almas gemelas:</b> ${D.twins.a.e} ${esc(D.twins.a.n)} y ${D.twins.b.e} ${esc(D.twins.b.n)}<div class="small muted">${D.twins.d===0?'¡porras idénticas!':`solo se diferencian en ${D.twins.d} escaños`}</div></div></div>
+    <h3 style="margin-top:14px">El más optimista y el más pesimista</h3>
+    <table class="opt">${D.opt.map(o=>`<tr><td><b>${esc(PARTIES[o.i].s)}</b></td><td>📈 ${o.hi.e} ${esc(o.hi.n)} <b class="num">${o.hi.s[o.i]}</b></td><td>📉 ${o.lo.e} ${esc(o.lo.n)} <b class="num">${o.lo.s[o.i]}</b></td></tr>`).join('')}</table></section>`;
+}
+function modalOpen(){return !!($('#modal').innerHTML||$('#welcome').innerHTML)}
+function closeModal(){$('#modal').innerHTML='';clearTimeout(cerT.a);cerT.l.forEach(clearTimeout);cerT.l=[]}
+function maybeDestape(){
+  if(!locked()||LS.get('p29.dst',false)||modalOpen())return;const pl=players();if(pl.length<2)return;
+  LS.set('p29.dst',true);const D=destapeData(pl);
+  $('#modal').innerHTML=`<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="dstt"><div class="sheet">
+    <h2 id="dstt">🔓 ¡Se abren <span>las porras!</span></h2><p class="small muted">Son las 21:00: ya puedes ver qué ha puesto cada uno.</p>
+    <ul class="dlist"><li><span>👥</span><div>Media del grupo<b>${esc(topLine(D.avg,4))}</b></div></li><li><span>🦄</span><div>La más original<b>${D.rare.p.e} ${esc(D.rare.p.n)}</b></div></li><li><span>👯</span><div>Almas gemelas<b>${D.twins.a.e} ${esc(D.twins.a.n)} y ${D.twins.b.e} ${esc(D.twins.b.n)}</b></div></li></ul>
+    <div class="row" style="margin-top:16px"><button class="btn primary wide" data-act="godestape">Ver el destape</button><button class="btn" data-act="modalclose">Luego</button></div></div></div>`;
+  Snd.fx('whoosh');buzz([30,30,30]);
+}
+
+// ---- Ceremonia final ----
+const cerT={a:null,l:[]};
+function ceremonyDue(){const {pl,real,r}=ranking();return real&&r.x!=null&&r.x>=100&&pl.length>=2&&locked()}
+function maybeCeremony(){if(!ceremonyDue()||LS.get('p29.cer',false)||modalOpen())return;LS.set('p29.cer',true);ceremony()}
+function ceremony(){
+  const {pl,ref,r,real}=ranking();if(pl.length<2||!real||!resFinal(r))return;closeModal();const aw=awards(pl,ref);const top=pl.slice(0,3);
+  $('#modal').innerHTML=`<div class="overlay cer" role="dialog" aria-modal="true" aria-labelledby="cert"><div class="sheet cersheet">
+    <p class="cerk">${r&&r.x!=null&&r.x<100?`Con el ${fmt(r.x)} % escrutado`:'Resultado final'} · 29N</p><h2 id="cert">Y el <span>Oráculo del 29N</span> es…</h2>
+    <div class="cerpod">${[1,0,2].filter(i=>top[i]).map(i=>{const p=top[i];return `<div class="cp c${i+1}" style="grid-column:${i===0?2:i===1?1:3}"><div class="av">${p.e}</div><div class="nm">${esc(p.n)}</div><div class="pt num">${p.sc.total}<small> pts</small></div><div class="blk">${i+1}</div></div>`}).join('')}</div>
+    <div class="cerrest">${aw.length?`<div class="ceraw">${aw.map(([e,t,p])=>`<div><span>${e}</span><b>${t}:</b> ${p.e} ${esc(p.n)}</div>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:14px"><a class="btn wa wide" href="https://wa.me/?text=${encodeURIComponent(rankingText())}" target="_blank" rel="noopener">Mandar al grupo</a><button class="btn wide" data-act="modalclose">Cerrar</button></div></div></div></div>`;
+  const ov=$('#modal .cer');const on=s=>{const e=ov&&ov.querySelector(s);if(e)e.classList.add('on')};
+  if(reduceMotion()){['.c3','.c2','.c1','.cerrest'].forEach(on);return}
+  const at=(ms,f)=>cerT.l.push(setTimeout(f,ms));
+  at(700,()=>{on('.c3');Snd.fx('pick')});at(1900,()=>{on('.c2');Snd.fx('pick')});at(2700,()=>Snd.fx('roll'));
+  at(3700,()=>{on('.c1');Snd.fx('maj');buzz([40,40,120]);confetti(['#FFC83D','#FFE08A','#FFFFFF','#FF9F1C'])});at(4500,()=>on('.cerrest'));
+}
+
+// ---- Tu porra como imagen ----
+function cssv(n,d){try{return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||d}catch(e){return d}}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+async function porraCanvas(p){
+  const W=1080,H=1350;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  const D='"Barlow Condensed","Arial Narrow",sans-serif',B='Barlow,system-ui,sans-serif';const gold=cssv('--gold','#FFC83D'),live=cssv('--live','#FF3B4E');
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1a2858');bg.addColorStop(.55,'#0b1330');bg.addColorStop(1,'#050913');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const glow=g.createRadialGradient(W/2,640,40,W/2,640,620);glow.addColorStop(0,'rgba(127,178,255,.20)');glow.addColorStop(1,'rgba(127,178,255,0)');g.fillStyle=glow;g.fillRect(0,0,W,H);
+  // cabecera
+  g.fillStyle=live;rr(g,64,58,190,52,10);g.fill();g.fillStyle='#fff';g.font=`800 34px ${D}`;g.textBaseline='middle';g.fillText('● 29N 2026',84,85);
+  g.fillStyle='rgba(242,244,250,.7)';g.font=`700 32px ${D}`;g.textAlign='right';g.fillText('PACTÓMETRO DEL SOFÁ',W-64,85);g.textAlign='left';
+  g.textBaseline='alphabetic';g.fillStyle='#F2F4FA';g.font=`italic 800 122px ${D}`;g.fillText('MI PORRA',60,238);
+  g.fillStyle=gold;g.fillText('DEL 29N',60,348);
+  g.fillStyle='#F2F4FA';g.font=`700 50px ${B}`;let nm=`${p.e} ${String(p.n||'').trim()}`;while(g.measureText(nm).width>W-128&&nm.length>4)nm=nm.slice(0,-2)+'…';g.fillText(nm,64,424);
+  // hemiciclo
+  const cx=W/2,cy=880,R=420;let k=0;
+  PARTIES.forEach((P,i)=>{g.fillStyle=P.c;for(let j=0;j<p.s[i]&&k<TOTAL;j++){const pt=HEMI[k++];g.beginPath();g.arc(cx+pt.x*R,cy-pt.y*R,12.5,0,Math.PI*2);g.fill()}});
+  g.fillStyle='rgba(255,255,255,.12)';for(;k<TOTAL;k++){const pt=HEMI[k];g.beginPath();g.arc(cx+pt.x*R,cy-pt.y*R,12.5,0,Math.PI*2);g.fill()}
+  const wi=argmax(p.s);g.textAlign='center';g.fillStyle='#F2F4FA';g.font=`italic 800 96px ${D}`;g.fillText(`${PARTIES[wi].s} ${p.s[wi]}`,cx,cy-40);
+  g.fillStyle='rgba(242,244,250,.7)';g.font=`600 30px ${B}`;g.fillText(`gana · mayoría en ${MAJ}`,cx,cy);g.textAlign='left';
+  // escaños por partido
+  const L=PARTIES.map((P,i)=>({P,v:p.s[i]})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,10);
+  let x=64,y=925;g.font=`800 40px ${D}`;
+  L.forEach(({P,v})=>{const t=`${P.s} ${v}`;const w=g.measureText(t).width+44;if(x+w>W-64){x=64;y+=72}g.fillStyle=P.c;rr(g,x,y,w,58,14);g.fill();g.fillStyle=txtOn(P.c);g.textBaseline='middle';g.fillText(t,x+22,y+31);g.textBaseline='alphabetic';x+=w+14});
+  y+=96;
+  // perfil y bloques
+  const [pe,pl]=porraPersona(p.s);const pv=p.s[PI.PP]+p.s[PI.VOX];
+  g.fillStyle='rgba(255,255,255,.07)';rr(g,64,y,W-128,124,22);g.fill();
+  g.fillStyle='#FFFFFF';g.font=`64px ${B}`;g.textBaseline='middle';g.fillText(pe,96,y+64);
+  g.fillStyle='rgba(242,244,250,.65)';g.font=`600 28px ${B}`;g.fillText('Perfil de porrista',190,y+40);
+  g.fillStyle=gold;g.font=`italic 800 50px ${D}`;g.fillText(pl.toUpperCase(),190,y+88);
+  g.textAlign='right';g.fillStyle='rgba(242,244,250,.65)';g.font=`600 28px ${B}`;g.fillText(`PP + Vox: ${pv}`,W-96,y+40);g.fillText(`Participación ${fmt(p.p)} %`,W-96,y+88);g.textAlign='left';g.textBaseline='alphabetic';
+  // pie
+  g.fillStyle='rgba(242,244,250,.55)';g.font=`600 30px ${B}`;g.textAlign='center';g.fillText(window.P29_WEB?'pactometro-29n.vercel.app':'Pactómetro del Sofá · noche electoral',W/2,H-34);g.textAlign='left';
+  return c;
+}
+let imgURL=null;
+async function porraImage(){
+  if(!porraOK(me)){toast('Primero completa tu porra');return}
+  const c=await porraCanvas(Object.assign({},me,{n:me.n.trim()}));
+  const blob=await new Promise(r=>{try{c.toBlob(b=>r(b),'image/png')}catch(e){r(null)}});
+  if(imgURL){try{URL.revokeObjectURL(imgURL)}catch(e){}}
+  let src='';try{src=blob?(imgURL=URL.createObjectURL(blob)):c.toDataURL('image/png')}catch(e){src=''}
+  if(!src){toast('Tu navegador no deja crear la imagen');return}
+  let file=null;try{file=blob?new File([blob],'mi-porra-29n.png',{type:'image/png'}):null}catch(e){file=null}
+  const canShare=!!(file&&navigator.canShare&&(()=>{try{return navigator.canShare({files:[file]})}catch(e){return false}})());
+  ui.imgFile=file;
+  $('#modal').innerHTML=`<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="imgt"><div class="sheet imgsheet">
+    <h2 id="imgt" style="font-size:28px">Tu porra <span>en imagen</span></h2>
+    <img class="pimg" src="${src}" alt="Imagen de tu porra: ${esc(topLine(me.s,5))}">
+    <p class="small muted" style="margin:8px 0 0">${canShare?'Compártela directamente o descárgala.':'Descárgala o mantén pulsada la imagen para guardarla.'}</p>
+    <div class="row" style="margin-top:12px">${canShare?'<button class="btn primary wide" data-act="imgshare">Compartir</button>':''}<a class="btn wide${canShare?'':' primary'}" href="${src}" download="mi-porra-29n.png">Descargar</a><button class="btn" data-act="modalclose">Cerrar</button></div></div></div>`;
+  Snd.fx('save');
+}
+async function shareImg(){const f=ui.imgFile;if(!f)return;try{await navigator.share({files:[f],title:'Mi porra del 29N',text:`🗳️ Mi porra del 29N: ${topLine(me.s,6)}`})}catch(e){}}
+
 // ================= Ranking =================
-function ranking(){const r=results();const ref=r||{s:POLL_SEATS,p:null,w:POLL_W};
-  const pl=players().map(p=>Object.assign({},p,{sc:scoreOf(p,ref)}));pl.sort((a,b)=>b.sc.total-a.sc.total||a.sc.err-b.sc.err);return {pl,real:!!r,ref,r}}
+function ranking(){const r=results();const ex=!r&&EXIT.data?exitSeats():null;
+  const ref=r||(ex?{s:ex,p:null,w:'-'.repeat(NPROV)}:{s:POLL_SEATS,p:null,w:POLL_W});
+  const pl=players().map(p=>Object.assign({},p,{sc:scoreOf(p,ref)}));pl.sort((a,b)=>b.sc.total-a.sc.total||a.sc.err-b.sc.err);return {pl,real:!!r,pu:!!ex,ref,r}}
+function resFinal(r){return !!r&&(r.x==null||r.x>=100)}
 function rankTitle(i,n){if(i===0)return 'Oráculo del 29N';if(n>=4&&i===n-1)return 'Cocina electoral quemada';if(i===1)return 'Demóscopo de barra';if(i===2)return 'Tertuliano titular';return 'Analista de sofá'}
 function miniBar(s){return `<div class="mini">${PARTIES.map((P,i)=>s[i]?`<span style="width:${s[i]/TOTAL*100}%;background:${P.c}"></span>`:'').join('')}</div>`}
 function awards(pl,ref){
@@ -768,32 +956,31 @@ function awards(pl,ref){
   if(ref.p!=null){const c=best(p=>p.sc.part);if(c.sc.part>0)A.push(['🔍','Ojo de halcón',c,`participación a ${fmt(Math.abs(c.p-ref.p))} puntos`])}
   return A;
 }
-function rankingText(){const {pl,real,r}=ranking();
-  let t=`🗳️ PACTÓMETRO DEL SOFÁ · 29N\n${real?(r.x!=null?`Escrutado ${fmt(r.x)} %`:'Con resultados'):'Simulación: si las encuestas aciertan'}\n\n`;
-  pl.forEach((p,i)=>{t+=`${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.'} ${p.e} ${p.n} — ${p.sc.total} pts (${rankTitle(i,pl.length)})\n`});return t}
+function rankingText(){const {pl,real,pu,r}=ranking();
+  let t=`🗳️ PACTÓMETRO DEL SOFÁ · 29N\n${real?(r.x!=null?`Escrutado ${fmt(r.x)} %`:'Con resultados'):pu?`Según el sondeo a pie de urna (${exitName()})`:'Simulación: si las encuestas aciertan'}\n\n`;
+  const fin=real&&resFinal(r);pl.forEach((p,i)=>{t+=`${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.'} ${p.e} ${p.n} — ${p.sc.total} pts${fin?` (${rankTitle(i,pl.length)})`:''}\n`});return t}
 function podiumHTML(pl){
   if(pl.length<2)return '';const order=[1,0,2].filter(i=>pl[i]);const col={0:2,1:1,2:3};
   return `<div class="podium">${order.map(i=>{const p=pl[i];return `<div class="pod p${i+1}" style="grid-column:${col[i]};grid-row:1"><div class="av">${p.e}</div><div class="nm">${esc(p.n)}</div><div class="pt num">${p.sc.total}</div><div class="blk">${i+1}</div></div>`}).join('')}</div>`;
 }
 function drawRanking(){
-  const {pl,real,ref,r}=ranking();
-  const rows=pl.map((p,i)=>`<div class="rk${i===0?' first':''}"><div class="pos num">${i+1}</div>
-    <div class="who"><b>${p.e} ${esc(p.n)}</b>${p.mine?'<span class="tag2">tú</span>':''}${p.localOnly?'<span class="tag2">solo en tu móvil</span>':''}${p.t>LOCK?'<span class="tag2 late">fuera de plazo</span>':''}
-    <div class="t">${rankTitle(i,pl.length)}</div>
-    <div class="bd num">Escaños ${p.sc.esc} (error ${p.sc.err}) · Plenos ${p.sc.plenos*5} · Ganador ${p.sc.win} · Provincias ${p.sc.prov}${real&&r.p!=null?` · Particip. ${p.sc.part}`:''}</div>${miniBar(p.s)}</div>
-    <div class="pts num">${p.sc.total}<small>puntos</small></div></div>`).join('');
-  const aw=awards(pl,ref);
-  const opt=pl.length>=2?['PP','PSOE','VOX','FA'].map(id=>{const i=PI[id];const b=pl.reduce((x,y)=>y.s[i]>x.s[i]?y:x);return `<tr><td><b>${esc(PARTIES[i].s)}</b></td><td>${b.e} ${esc(b.n)}</td><td>${b.s[i]}</td></tr>`}).join(''):'';
-  $('#main').innerHTML=`<section class="card">
-    <h2>${real?'Ranking en directo':'Ranking provisional'}</h2>
-    <p class="small muted" style="margin-bottom:8px">${real?(r.x!=null&&r.x<100?`Con el ${fmt(r.x)} % escrutado. Se mueve solo cuando el anfitrión actualiza.`:'Con los resultados metidos en la Sala.'):'Aún no hay resultados: así quedaría si la media de encuestas clavase el resultado.'}</p>
+  const {pl,real,pu,ref,r}=ranking();const lk=locked();const fin=real&&resFinal(r);
+  const rows=pl.map((p,i)=>{const hide=!lk&&!p.mine;return `<div class="rk${i===0?' first':''}"><div class="pos num">${i+1}</div>
+    <div class="who"><b>${p.e} ${esc(p.n)}</b>${p.mine?'<span class="tag2">tú</span>':''}${p.localOnly?'<span class="tag2">solo en tu móvil</span>':''}${p.t>LOCK?'<span class="tag2 late">fuera de plazo</span>':lateBadge(p)}
+    ${fin?`<div class="t">${rankTitle(i,pl.length)}</div>`:''}
+    ${hide?'<div class="bd">🔒 Su porra se destapa a las 21:00</div>':`<div class="bd num">Escaños ${p.sc.esc} (error ${p.sc.err}) · Plenos ${p.sc.plenos*5} · Ganador ${p.sc.win}${pu?'':` · Provincias ${p.sc.prov}`}${real&&r.p!=null?` · Particip. ${p.sc.part}`:''}</div>${miniBar(p.s)}`}</div>
+    <div class="pts num">${p.sc.total}<small>puntos</small></div></div>`}).join('');
+  const aw=fin&&lk?awards(pl,ref):[];const dst=destapeHTML();
+  $('#main').innerHTML=`${dst&&!real&&!pu?dst:''}<section class="card">
+    <h2>${real?'Ranking en directo':pu?'Ranking a pie de urna':'Ranking provisional'}</h2>
+    <p class="small muted" style="margin-bottom:8px">${real?(r.x!=null&&r.x<100?`Con el ${fmt(r.x)} % escrutado. Se mueve solo cuando el anfitrión actualiza.`:'Con los resultados metidos en la Sala.'):pu?`Con el sondeo a pie de urna de las 20:00 (${esc(exitName())}). Cuentan escaños, plenos y ganador; provincias y participación entran con el escrutinio.`:'Aún no hay resultados: así quedaría si la media de encuestas clavase el resultado.'}</p>
     ${podiumHTML(pl)}
     ${rows||`<p class="muted">Nadie ha entregado porra todavía.</p><div class="row" style="margin-top:10px"><button class="btn primary" data-act="tab" data-v="porra">Hacer mi porra</button></div>`}
-    ${pl.length?`<div class="row" style="margin-top:12px"><button class="btn primary wide" data-act="copyrank">Copiar ranking para WhatsApp</button></div>`:''}
+    ${pl.length?`<div class="row" style="margin-top:12px"><button class="btn primary wide" data-act="copyrank">Copiar ranking para WhatsApp</button>${fin&&pl.length>=2&&lk?'<button class="btn wide" data-act="ceremony">🏆 Ver la ceremonia</button>':''}</div>`:''}
     ${ui.copyText?`<textarea readonly style="margin-top:8px">${esc(ui.copyText)}</textarea>`:''}
   </section>
   ${aw.length?`<section class="card"><h2>Premios de la noche</h2>${aw.map(([e,tt,p,d])=>`<div class="award"><span class="e">${e}</span><div><b>${tt}:</b> ${p.e} ${esc(p.n)}<div class="small muted">${d}</div></div></div>`).join('')}</section>`:''}
-  ${opt?`<section class="card"><h2>El más optimista con…</h2><table class="opt">${opt}</table></section>`:''}
+  ${dst&&(real||pu)?dst:''}
   <section class="card"><h2>Cómo se puntúa</h2><ul class="small muted" style="margin:0;padding-left:18px;display:grid;gap:4px">
     <li>Escaños: 100 puntos menos la suma de tus errores en todos los partidos.</li>
     <li>Pleno: +5 por cada partido con escaños que clavas exacto.</li>
@@ -948,6 +1135,12 @@ document.addEventListener('click',e=>{
     case 'snd':Snd.setWanted(!Snd.wanted);drawSnd();toast(Snd.wanted?'🎵 Música puesta':'Música quitada');break;
     case 'welcome':{const on=$('#wmusic')&&$('#wmusic').checked;LS.set('p29.seen',true);Snd.setWanted(on);drawSnd();$('#welcome').innerHTML='';setTab(t.dataset.v,true);break}
     case 'tab':setTab(t.dataset.v,true);break;
+    case 'puscen':ui.scen='pu';ui.coal={};ui.pactName='';setTab('pacto',true);break;
+    case 'modalclose':closeModal();break;
+    case 'godestape':closeModal();setTab('ranking',true);setTimeout(()=>{const d=$('#destape');if(d)d.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'})},60);break;
+    case 'ceremony':ceremony();break;
+    case 'porraimg':porraImage();break;
+    case 'imgshare':shareImg();break;
     case 'scen':break;
     case 'cyc':cycle(t.dataset.p);break;
     case 'preset':coalChange(()=>{ui.coal={};PRESETS[t.dataset.v].si.forEach(id=>ui.coal[id]='si');ui.pactName=PRESETS[t.dataset.v].l},'si');break;
@@ -1042,4 +1235,4 @@ async function initCaps(){
 }
 
 // ================= Arranque =================
-(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;else if(h==='provincias'){ui.tab='porra';ui.mapOpen=true;ui.map4=true}drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
+(function start(){const h=location.hash.slice(1);if(VIEWS.includes(h))ui.tab=h;else if(h==='provincias'){ui.tab='porra';ui.mapOpen=true;ui.map4=true}drawClock();drawAll();drawWelcome();initCaps();setInterval(drawClock,10000);setInterval(drawHeader,60000);setTimeout(()=>loadNews(),1500);loadExit();setInterval(()=>{if(!document.hidden)loadExit()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadExit()});$('#flash').addEventListener('click',()=>{$('#flash').hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal()});setInterval(()=>{if(!document.hidden)loadNews(true)},120000)})();
