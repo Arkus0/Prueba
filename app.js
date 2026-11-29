@@ -255,13 +255,13 @@ function drawHeader(){
   $('#sub').innerHTML=`<span class="pill">Generales 29N · mayoría 176</span>${cd}${st}`;
   const r=results();
   const ex=!r&&EXIT.data?exitSeats():null;
-  $('#banner').innerHTML=!r&&ex?`<div class="lower"><div class="tag">Pie de urna</div><div class="body"><b class="num">${esc(topLine(ex,4))}</b><small class="lsub">20:00 · ${esc(exitName())}</small></div></div>`:r?`<div class="lower"><div class="tag">${r.x!=null&&r.x<100?'Escrutinio':'Resultado'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
+  $('#banner').innerHTML=!r&&ex?`<div class="lower"><div class="tag">Pie de urna</div><div class="body"><b class="num">${esc(topLine(ex,4))}</b><small class="lsub">20:00 · ${esc(exitName())}</small></div></div>`:r?`<div class="lower"><div class="tag">${resFinal(r)?'Resultado final':'Escrutinio'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
   drawTicker();drawSnd();
   try{checkRemontada();maybeDestape();maybeCeremony()}catch(e){}
 }
 function tickerItems(){
   const items=[];const r=results();const pl=players();
-  if(r){items.push(`${r.x!=null?`Escrutado ${fmt(r.x)} %`:'Resultados'}: ${topLine(r.s)}`);const rk=ranking().pl;if(rk[0])items.push(`Lidera la porra ${rk[0].e} ${rk[0].n} con ${rk[0].sc.total} puntos`)}
+  if(r){items.push(`${resFinal(r)?'Resultado final':r.x!=null?`Escrutado ${fmt(r.x)} %`:'Escrutinio'}: ${topLine(r.s)}`);const rk=ranking().pl;if(rk[0])items.push(`Lidera la porra ${rk[0].e} ${rk[0].n} con ${rk[0].sc.total} puntos`)}
   else if(EXIT.data){items.push(`A pie de urna (${exitName()}): ${exitLine()}`);const rk=ranking().pl;if(rk[0])items.push(`Con el sondeo lidera la porra ${rk[0].e} ${rk[0].n}`);items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran a las 21:00')}
   else{items.push(`Media de encuestas: ${topLine(POLL_SEATS)}`);{const sp=POLLS.filter(p=>ppvoxOf(p));items.push(`PP + Vox suman mayoría en ${sp.filter(p=>ppvoxOf(p).m>=MAJ).length} de ${sp.length} sondeos finales; el CIS da ganador al PSOE`)}items.push(locked()?'Porras cerradas: que hable el escrutinio':'Las porras cierran el domingo a las 21:00')}
   if(NEWS.data&&NEWS.data.items)NEWS.data.items.slice(0,4).forEach(n=>items.push(n.s+': '+n.t));
@@ -944,7 +944,7 @@ async function shareImg(){const f=ui.imgFile;if(!f)return;try{await navigator.sh
 function ranking(){const r=results();const ex=!r&&EXIT.data?exitSeats():null;
   const ref=r||(ex?{s:ex,p:null,w:'-'.repeat(NPROV)}:{s:POLL_SEATS,p:null,w:POLL_W});
   const pl=players().map(p=>Object.assign({},p,{sc:scoreOf(p,ref)}));pl.sort((a,b)=>b.sc.total-a.sc.total||a.sc.err-b.sc.err);return {pl,real:!!r,pu:!!ex,ref,r}}
-function resFinal(r){return !!r&&(r.x==null||r.x>=100)}
+function resFinal(r){return !!r&&r.x!=null&&r.x>=100} // resultado cerrado: el anfitrión pone 100 % escrutado
 function rankTitle(i,n){if(i===0)return 'Oráculo del 29N';if(n>=4&&i===n-1)return 'Cocina electoral quemada';if(i===1)return 'Demóscopo de barra';if(i===2)return 'Tertuliano titular';return 'Analista de sofá'}
 function miniBar(s){return `<div class="mini">${PARTIES.map((P,i)=>s[i]?`<span style="width:${s[i]/TOTAL*100}%;background:${P.c}"></span>`:'').join('')}</div>`}
 function awards(pl,ref){
@@ -957,7 +957,7 @@ function awards(pl,ref){
   return A;
 }
 function rankingText(){const {pl,real,pu,r}=ranking();
-  let t=`🗳️ PACTÓMETRO DEL SOFÁ · 29N\n${real?(r.x!=null?`Escrutado ${fmt(r.x)} %`:'Con resultados'):pu?`Según el sondeo a pie de urna (${exitName()})`:'Simulación: si las encuestas aciertan'}\n\n`;
+  let t=`🗳️ PACTÓMETRO DEL SOFÁ · 29N\n${real?(resFinal(r)?'Resultado final':r.x!=null?`Escrutado ${fmt(r.x)} % (provisional)`:'Escrutinio (provisional)'):pu?`Provisional, según el sondeo a pie de urna (${exitName()})`:'Simulación: si las encuestas aciertan'}\n\n`;
   const fin=real&&resFinal(r);pl.forEach((p,i)=>{t+=`${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.'} ${p.e} ${p.n} — ${p.sc.total} pts${fin?` (${rankTitle(i,pl.length)})`:''}\n`});return t}
 function podiumHTML(pl){
   if(pl.length<2)return '';const order=[1,0,2].filter(i=>pl[i]);const col={0:2,1:1,2:3};
@@ -972,8 +972,8 @@ function drawRanking(){
     <div class="pts num">${p.sc.total}<small>puntos</small></div></div>`}).join('');
   const aw=fin&&lk?awards(pl,ref):[];const dst=destapeHTML();
   $('#main').innerHTML=`${dst&&!real&&!pu?dst:''}<section class="card">
-    <h2>${real?'Ranking en directo':pu?'Ranking a pie de urna':'Ranking provisional'}</h2>
-    <p class="small muted" style="margin-bottom:8px">${real?(r.x!=null&&r.x<100?`Con el ${fmt(r.x)} % escrutado. Se mueve solo cuando el anfitrión actualiza.`:'Con los resultados metidos en la Sala.'):pu?`Con el sondeo a pie de urna de las 20:00 (${esc(exitName())}). Cuentan escaños, plenos y ganador; provincias y participación entran con el escrutinio.`:'Aún no hay resultados: así quedaría si la media de encuestas clavase el resultado.'}</p>
+    <h2>${fin?'Ranking final':real?'Ranking en directo':pu?'Ranking a pie de urna':'Ranking provisional'}</h2>
+    <p class="small muted" style="margin-bottom:8px">${real?(fin?'Resultado final: esta es la puntuación definitiva.':`${r.x!=null?`Con el ${fmt(r.x)} % escrutado.`:'Con el escrutinio que va metiendo el anfitrión.'} Provisional: la puntuación definitiva sale con el resultado final, hacia las 00:00.`):pu?`Con el sondeo a pie de urna de las 20:00 (${esc(exitName())}). Provisional: la puntuación definitiva sale con el resultado real, hacia las 00:00.`:'Aún no hay resultados: así quedaría si la media de encuestas clavase el resultado. La puntuación de verdad sale con el resultado real, hacia las 00:00.'}</p>
     ${podiumHTML(pl)}
     ${rows||`<p class="muted">Nadie ha entregado porra todavía.</p><div class="row" style="margin-top:10px"><button class="btn primary" data-act="tab" data-v="porra">Hacer mi porra</button></div>`}
     ${pl.length?`<div class="row" style="margin-top:12px"><button class="btn primary wide" data-act="copyrank">Copiar ranking para WhatsApp</button>${fin&&pl.length>=2&&lk?'<button class="btn wide" data-act="ceremony">🏆 Ver la ceremonia</button>':''}</div>`:''}
@@ -982,6 +982,7 @@ function drawRanking(){
   ${aw.length?`<section class="card"><h2>Premios de la noche</h2>${aw.map(([e,tt,p,d])=>`<div class="award"><span class="e">${e}</span><div><b>${tt}:</b> ${p.e} ${esc(p.n)}<div class="small muted">${d}</div></div></div>`).join('')}</section>`:''}
   ${dst&&(real||pu)?dst:''}
   <section class="card"><h2>Cómo se puntúa</h2><ul class="small muted" style="margin:0;padding-left:18px;display:grid;gap:4px">
+    <li><b>Cuenta el resultado real</b>: el que el anfitrión cierra al 100 % escrutado, hacia las 00:00. Antes, el ranking es provisional y no hay premios.</li>
     <li>Escaños: 100 puntos menos la suma de tus errores en todos los partidos.</li>
     <li>Pleno: +5 por cada partido con escaños que clavas exacto.</li>
     <li>Ganador: +10 si aciertas qué partido saca más escaños.</li>
@@ -1004,6 +1005,7 @@ function resEditor(){
     <div style="flex:1;min-width:130px"><label class="lbl" for="rx">% escrutado</label><input id="rx" type="text" inputmode="decimal" value="${resDraft.x??''}" data-act="rx"></div>
     <div style="flex:1;min-width:130px"><label class="lbl" for="rp">Participación %</label><input id="rp" type="text" inputmode="decimal" value="${resDraft.p??''}" data-act="rp"></div>
   </div>
+  <p class="note">Ve poniendo el % escrutado. Cuando el resultado sea definitivo (hacia las 00:00) pon <b>100</b>: se cierra la porra, salen los premios y la ceremonia.</p>
   <h3 style="margin-top:16px">Más votado por provincia</h3>
   ${mapHTML('res',resDraft.w)}${legendHTML(resDraft.w)}${pickerHTML('res')}`;
 }
@@ -1013,7 +1015,7 @@ function drawSala(){
   const join=`<section class="card"><h2>Cómo se juega</h2><ol class="steps2">
     <li><span><b>Haz tu porra</b> en 4 pasos: nombre, escaños, provincias y participación.</span></li>
     <li><span><b>Entrégala</b>: ${db&&writeOK!==false?'con el botón Entregar aparece en la sala.':'mándasela al anfitrión con el botón de WhatsApp.'} Hasta las 21:00 del domingo.</span></li>
-    <li><span><b>El domingo</b> el anfitrión mete el escrutinio y el ranking se mueve en directo.</span></li>
+    <li><span><b>El domingo</b> el anfitrión mete el escrutinio y el ranking se mueve en directo. La puntuación definitiva es la del resultado final, hacia las 00:00.</span></li>
     <li><span><b>Mientras</b>, jugad con el Pactómetro y el simulador de cada provincia.</span></li></ol>
     <div class="row" style="margin-top:14px"><button class="btn primary wide" data-act="tab" data-v="porra">${me.t?'Ver mi porra':'Hacer mi porra'}</button></div></section>`;
   let hostHTML='';
@@ -1046,7 +1048,7 @@ function drawWelcome(){
     <ol class="steps2" style="margin-top:12px">
       <li><span><b>Haz tu porra</b>: escaños, provincias y participación. Dos minutos.</span></li>
       <li><span><b>Mándala al grupo</b> con un botón de WhatsApp.</span></li>
-      <li><span><b>El domingo</b>, ranking en directo según avanza el escrutinio.</span></li></ol>
+      <li><span><b>El domingo</b>, ranking en directo según avanza el escrutinio y puntuación definitiva con el resultado final.</span></li></ol>
     <label class="switch" for="wmusic"><span>🎵 Con musiquita</span><input type="checkbox" id="wmusic" checked></label>
     <div class="row"><button class="btn primary wide" data-act="welcome" data-v="porra">Hacer mi porra</button><button class="btn wide" data-act="welcome" data-v="pacto">Cotillear primero</button></div>
   </div></div>`;
