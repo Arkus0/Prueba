@@ -258,7 +258,7 @@ function drawHeader(){
   const lastAv=DIR.data&&DIR.data.avances.length?DIR.data.avances[DIR.data.avances.length-1]:null;
   $('#banner').innerHTML=!r&&!ex&&lastAv?`<div class="lower"><div class="tag">Participación</div><div class="body"><b class="num">${esc(lastAv.h)} · ${fmt(lastAv.v)} %</b><small class="lsub">${lastAv.v23!=null?`En 2023 a esa hora: ${fmt(lastAv.v23)} % · `:''}Ministerio del Interior</small></div></div>`:!r&&ex?`<div class="lower"><div class="tag">Pie de urna</div><div class="body"><b class="num">${esc(topLine(ex,4))}</b><small class="lsub">20:00 · ${esc(exitName())}</small></div></div>`:r?`<div class="lower"><div class="tag">${resFinal(r)?'Resultado final':'Escrutinio'}</div><div class="body"><b class="num">${r.x!=null?`${fmt(r.x)} % escrutado · `:''}${esc(topLine(r.s,3))}</b>${r.x!=null?`<div class="prog"><span style="width:${r.x}%"></span></div>`:''}</div></div>`:'';
   drawTicker();drawSnd();
-  try{checkRemontada();maybeDestape();maybeCeremony()}catch(e){}
+  try{checkRemontada();maybeDestape();maybeCeremony();maybeOddModal()}catch(e){}
 }
 function tickerItems(){
   const items=[];const r=results();const pl=players();
@@ -436,6 +436,8 @@ function drawPorra(){
     <div class="livebox"><div id="livehemi">${miniHemi(me.s)}</div><ul class="quips" id="quips">${quipsHTML()}</ul></div>
     <div class="bigs">${BIG.map(id=>{const P=PARTIES[PI[id]];const v=me.s[PI[id]];return `<div class="bigrow" style="--c:${P.c}"><div class="bh"><b>${esc(P.n)}</b><span class="bn num" id="bn-${id}">${v}</span></div><input type="range" class="bigr" id="bg-${id}" min="0" max="${BIGMAX[id]}" step="1" value="${v}" style="--p:${Math.min(100,v/BIGMAX[id]*100)}%" data-act="big" data-p="${id}" aria-label="Escaños de ${esc(P.s)}"></div>`}).join('')}</div>
     <p class="restline small muted" id="restline">${esc(restLine())}</p>
+    <p class="small muted" style="margin-top:4px">Al mover uno, se ajustan los grandes que aún no has tocado para que todo sume 350. Los pequeños se quedan como están: cámbialos en «Afinar».</p>
+    <div id="oddbox">${oddCardHTML()}</div>
     <details class="fine" data-k="fine"${ui.fine?' open':''}><summary>Afinar todos los partidos uno a uno</summary>
     <div style="margin-top:10px">${sumBarHTML()}</div><div style="margin-top:6px">${rows}</div>
     <p class="small muted" style="margin-top:12px">¿Prefieres ir provincia a provincia? Reparte cada una en el <button class="btn small" data-act="gomap" style="min-height:32px;padding:4px 10px">mapa</button> del paso 3 y luego pasa la suma aquí.</p>
@@ -456,6 +458,7 @@ function drawPorra(){
       <div class="summary">${miniHemi(me.s)}<div><div style="font-size:20px;font-weight:800">${me.e} ${esc(me.n.trim()||'Sin nombre')}</div><div class="small muted" style="margin-top:2px">${esc(topLine(me.s,5))}</div><div class="small muted">Participación ${fmt(me.p)} %</div></div></div>
       ${(()=>{const [pe,pl]=porraPersona(me.s);return `<div class="persona"><span class="pe">${pe}</span><div><small class="muted">Tu perfil de porrista</small><br><b>${pl}</b></div></div>`})()}
       ${porraOK(me)?'<div class="row" style="margin-top:12px"><button class="btn small" data-act="porraimg">📸 Mi porra en imagen</button></div>':''}
+      ${oddCardHTML()}
       ${me.t?`<div style="margin-top:10px"><span class="done-badge">✓ ${inDb?'En la sala':'Guardada en tu móvil'} · ${esc(when)}</span></div>`:''}
     </div>
     ${lk?'<p class="small muted" style="margin-top:12px">Las porras ya están cerradas: tu porra queda como está. Mira el Ranking.</p>':`
@@ -683,13 +686,46 @@ const BIGMAX={PP:200,PSOE:200,VOX:120,FA:40};
 const PORRA_PRESETS=[['media','📊 La media'],['dados','🎲 Tirar los dados'],['40db','40dB.'],['s2','Sigma Dos'],['gad3','GAD3'],['socio','SocioMétrica'],['cispre','CIS']];
 const PK=Object.fromEntries(PROV.map((p,k)=>[p[0],k]));
 const BATTLE=[['B',['PSOE','ERC','JUNTS','PP']],['GI',['PSOE','JUNTS','ERC']],['L',['PSOE','JUNTS','ERC','PP']],['T',['PSOE','PP','ERC','VOX']],['BI',['BIL','PNV','PSOE']],['SS',['BIL','PNV']],['VI',['PSOE','BIL','PP','PNV']],['NA',['PP','BIL','PSOE']],['GC',['PSOE','PP']],['TF',['PSOE','PP','CC']],['SE',['PP','PSOE']],['O',['PP','PSOE']],['MU',['PP','VOX']],['AL',['PP','VOX']]];
+// Topes de los partidos pequeños: territoriales (no pueden sacar más escaños de los que reparten sus provincias)
+// y "razonables" (por encima, la app pregunta si va en serio).
+const TERR={BIL:['PV','NC'],PNV:['PV'],ERC:['CT'],JUNTS:['CT'],BNG:['GA'],CC:['CN'],ADE:['AN']};
+const TMAX=Object.fromEntries(PARTIES.map(P=>[P.id,TERR[P.id]?PROV.filter(r=>TERR[P.id].includes(r[2])).reduce((a,r)=>a+r[3],0):TOTAL]));
+const RMAX={POD:10,BIL:10,ADE:12,BNG:5,ERC:16,PNV:8,JUNTS:14,CC:4,OTR:6,SALF:8};
+const SMALL=PARTIES.map((P,j)=>j).filter(j=>!BIG.includes(PARTIES[j].id));
+function capSeat(i,v){return clampInt(v,0,Math.min(TOTAL,TMAX[PARTIES[i].id]))}
+function oddSmall(s){return SMALL.filter(j=>s[j]>RMAX[PARTIES[j].id]).map(j=>({id:PARTIES[j].id,v:s[j],max:RMAX[PARTIES[j].id],t:TMAX[PARTIES[j].id]}))}
+function oddTxt(o){const P=PARTIES[PI[o.id]];return `${P.s} ${o.v}`}
+// Mover un grande: lo compensan los otros grandes (primero los que aún no has tocado; si ya los tocaste todos,
+// el que tocaste hace más tiempo). Los pequeños no se mueven salvo que no quede otra.
 function setBig(id,v){
-  const i=PI[id];const others=BIG.filter(x=>x!==id).reduce((a,x)=>a+me.s[PI[x]],0);
-  v=clampInt(v,0,Math.min(BIGMAX[id],TOTAL-others));me.s[i]=v;
-  const rest=TOTAL-others-v;const small=PARTIES.map((P,j)=>j).filter(j=>!BIG.includes(PARTIES[j].id));
-  let base=small.map(j=>me.s[j]);if(sum(base)===0)base=small.map(j=>POLL_SEATS[j]);
-  const tot=sum(base);const lr=largestRemainder(base.map(b=>tot?b*rest/tot:rest/small.length),rest);
-  small.forEach((j,q)=>me.s[j]=lr[q]);return v;
+  const i=PI[id];ui.bigTouch=(ui.bigTouch||[]).filter(x=>x!==id);
+  v=clampInt(v,0,BIGMAX[id]);let need=TOTAL-(sum(me.s)-me.s[i]+v); // lo que deben cambiar los demás (+ subir, − bajar)
+  const others=BIG.filter(x=>x!==id);const untouched=others.filter(x=>!ui.bigTouch.includes(x));
+  const groups=[];if(untouched.length)groups.push(untouched.map(x=>PI[x]));ui.bigTouch.filter(x=>x!==id).forEach(x=>groups.push([PI[x]]));
+  const apply=(idx,amt,maxOf)=>{ // reparte amt entre idx en proporción a lo que tienen, sin pasarse de límites; devuelve lo aplicado
+    let left=amt;for(let it=0;it<6&&left!==0;it++){const room=idx.filter(j=>left>0?me.s[j]<maxOf(j):me.s[j]>0);if(!room.length)break;
+      const wts=room.map(j=>me.s[j]+(left>0?1:0));const tw=sum(wts)||room.length;const share=largestRemainder(wts.map(w=>Math.abs(left)*w/tw),Math.abs(left));
+      room.forEach((j,q)=>{const d=Math.sign(left)*share[q];const nv=Math.max(0,Math.min(maxOf(j),me.s[j]+d));left-=nv-me.s[j];me.s[j]=nv})}
+    return amt-left};
+  me.s[i]=v;
+  for(const g of groups){if(need===0)break;need-=apply(g,need,j=>BIGMAX[PARTIES[j].id])}
+  if(need!==0)need-=apply(SMALL,need,j=>Math.min(RMAX[PARTIES[j].id],TMAX[PARTIES[j].id]));
+  if(need!==0){me.s[i]=clampInt(v+need,0,BIGMAX[id]);need=0}
+  ui.bigTouch.push(id);return me.s[i];
+}
+// Arregla un reparto raro de pequeños: pequeños como la media de encuestas y los grandes, en proporción a lo que pusiste.
+function fixedSmall(s){const out=s.slice();SMALL.forEach(j=>out[j]=POLL_SEATS[j]);const big=BIG.map(id=>PI[id]);const room=TOTAL-SMALL.reduce((a,j)=>a+out[j],0);
+  const b=big.map(j=>s[j]);const tb=sum(b);const lr=largestRemainder(tb?b.map(x=>x*room/tb):big.map(j=>POLL_SEATS[j]*room/big.reduce((a,k)=>a+POLL_SEATS[k],0)),room);
+  big.forEach((j,q)=>out[j]=Math.min(BIGMAX[PARTIES[j].id],lr[q]));const diff=TOTAL-sum(out);if(diff)out[PI.PSOE]+=diff;return out}
+function oddCardHTML(){const o=oddSmall(me.s);if(!o.length||locked()||LS.get('p29.oddack','')===me.s.join(','))return '';const f=fixedSmall(me.s);
+  return `<div class="oddc"><b>⚠️ Ojo con los pequeños: ${esc(o.map(oddTxt).join(', '))}</b>
+    <p class="small">${o.map(x=>`${esc(PARTIES[PI[x.id]].s)} ${x.t<TOTAL?`solo se presenta en provincias que reparten ${x.t} escaños`:'nunca ha pasado de unos pocos escaños'}`).join('; ')}. Suele pasar al mover los grandes sin afinar el resto.</p>
+    <p class="small">Si lo arreglo: pequeños como la media de encuestas y tus grandes en proporción → <b>${esc(topLine(f,5))}</b></p>
+    <div class="row"><button class="btn small primary" data-act="fixsmall">Arreglarlo</button><button class="btn small" data-act="oddok">Lo dejo así</button></div></div>`}
+function maybeOddModal(){
+  if(locked()||!me.t||modalOpen())return;const o=oddSmall(me.s);if(!o.length)return;const sig=me.s.join(',');if(LS.get('p29.oddack','')===sig||LS.get('p29.oddseen','')===sig)return;LS.set('p29.oddseen',sig);
+  $('#modal').innerHTML=`<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="oddt"><div class="sheet"><h2 id="oddt">Revisa <span>tu porra</span></h2>${oddCardHTML()}
+    <p class="small muted" style="margin-top:10px">Puedes cambiarla hasta las 21:00.</p></div></div>`;
 }
 function dice(){const r=()=>Math.random()+Math.random()-1;const v=POLL_SEATS.map(s=>Math.max(0,s+r()*(s>40?22:s>5?s*.6:2.5)));if(Math.random()<.3)v[PI.POD]=1+Math.random()*2;return largestRemainder(v.map(x=>x*TOTAL/sum(v)),TOTAL)}
 function porraPreset(k){if(k==='media')return POLL_SEATS.slice();if(k==='dados')return dice();const p=POLLS.find(x=>x.id===k);return p?pollFull(p):POLL_SEATS.slice()}
@@ -709,6 +745,7 @@ function refreshPorraLive(skipInputs){
   const h=$('#livehemi');if(h)h.innerHTML=miniHemi(me.s);
   const q=$('#quips');if(q)q.innerHTML=quipsHTML();
   const rl=$('#restline');if(rl)rl.textContent=restLine();
+  const ob=$('#oddbox');if(ob){const h2=oddCardHTML();if(ob.innerHTML!==h2)ob.innerHTML=h2}
   if(!skipInputs)PARTIES.forEach((p,i)=>{const inp=$('#s-'+p.id);if(inp&&document.activeElement!==inp)inp.value=me.s[i]});
   updateSum();
 }
@@ -1133,7 +1170,7 @@ function stepSeat(kind,i,d){
   if(kind==='prov'){const k=ui.sel;if(k==null||locked())return false;const a=me.ps[k]||Array(NP).fill(0);const n=PROV[k][3];
     if(d>0&&sum(a)>=n)return false;const before=a[i];const nv=setPS(k,i,before+d);if(nv===before)return false;
     const inp=$('#p-'+PARTIES[i].id);if(inp)inp.value=nv;refreshProvLive(k);return true}
-  const arr=kind==='me'?me.s:resDraft.s;const nv=clampInt(arr[i]+d,0,TOTAL);if(nv===arr[i])return false;arr[i]=nv;
+  const arr=kind==='me'?me.s:resDraft.s;const nv=kind==='me'?capSeat(i,arr[i]+d):clampInt(arr[i]+d,0,TOTAL);if(nv===arr[i])return false;arr[i]=nv;
   const inp=$((kind==='me'?'#s-':'#r-')+PARTIES[i].id);if(inp)inp.value=nv;
   if(kind==='me'){saveMeLocal();refreshPorraLive(true)}else updateRSum();return true;
 }
@@ -1155,6 +1192,8 @@ document.addEventListener('click',e=>{
     case 'tab':setTab(t.dataset.v,true);break;
     case 'puscen':ui.scen='pu';ui.coal={};ui.pactName='';setTab('pacto',true);break;
     case 'modalclose':closeModal();break;
+    case 'fixsmall':if(locked())break;me.s=fixedSmall(me.s);ui.bigTouch=[];saveMeLocal();closeModal();if(me.t){saveMine()}else{drawPorra()}toast('Pequeños arreglados');break;
+    case 'oddok':LS.set('p29.oddack',me.s.join(','));closeModal();{const ob=$('#oddbox');if(ob)ob.innerHTML=''}if(ui.tab==='porra'&&ui.step===4)drawPorra();break;
     case 'godestape':closeModal();setTab('ranking',true);setTimeout(()=>{const d=$('#destape');if(d)d.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'})},60);break;
     case 'ceremony':ceremony();break;
     case 'porraimg':porraImage();break;
@@ -1210,12 +1249,12 @@ document.addEventListener('input',e=>{
   else if(a==='big'){setBig(t.dataset.p,+t.value);schedLive()}
   else if(a==='pset'){const k=ui.sel;if(k==null)return;const clean=t.value.replace(/\D/g,'').slice(0,2);if(clean!==t.value)t.value=clean;setPS(k,+t.dataset.i,clean===''?0:+clean);refreshProvLive(k)}
   else if(a==='setseat'||a==='rset'){const clean=t.value.replace(/\D/g,'').slice(0,3);if(clean!==t.value)t.value=clean;const i=+t.dataset.i;const v=clean===''?0:clampInt(clean,0,TOTAL);
-    if(a==='setseat'){me.s[i]=v;refreshPorraLive(true)}else{resDraft.s[i]=v;updateRSum()}}
+    if(a==='setseat'){me.s[i]=capSeat(i,v);if(me.s[i]!==v){t.value=me.s[i];toast(`${PARTIES[i].s} solo se presenta donde se reparten ${TMAX[PARTIES[i].id]} escaños`)}refreshPorraLive(true)}else{resDraft.s[i]=v;updateRSum()}}
   else if(a==='rx'||a==='rp'){const v=parseFloat(String(t.value).replace(',','.'));const ok=isFinite(v)?Math.max(0,Math.min(100,v)):null;if(a==='rx')resDraft.x=ok;else resDraft.p=ok}
 });
 document.addEventListener('change',e=>{
   const t=e.target;const a=t.dataset&&t.dataset.act;if(!a)return;
-  if(a==='setseat'){const i=+t.dataset.i;me.s[i]=clampInt(t.value,0,TOTAL);t.value=me.s[i];saveMeLocal();updateSum()}
+  if(a==='setseat'){const i=+t.dataset.i;me.s[i]=capSeat(i,t.value);t.value=me.s[i];saveMeLocal();updateSum()}
   else if(a==='rset'){const i=+t.dataset.i;resDraft.s[i]=clampInt(t.value,0,TOTAL);t.value=resDraft.s[i];updateRSum()}
   else if(a==='pset'&&ui.sel!=null){const a2=me.ps[ui.sel];t.value=a2?a2[+t.dataset.i]:0}
   else if(a==='scen'){ui.scen=t.value;drawPacto();Snd.fx('whoosh')}
