@@ -14,7 +14,8 @@ const FEEDS = [
   { s: 'Público', g: 'i', u: ['https://www.publico.es/rss/politica', 'https://www.publico.es/rss/', 'https://www.publico.es/rss/espana'] },
   { s: 'Cadena SER', g: 'i', u: ['https://cadenaser.com/arc/outboundfeeds/rss/?outputType=xml', 'https://cadenaser.com/arc/outboundfeeds/rss/category/nacional/?outputType=xml', 'https://cadenaser.com/rss/'] },
   { s: 'El Periódico', g: 'i', r: 1, u: ['https://www.elperiodico.com/es/rss/politica/rss.xml', 'https://www.elperiodico.com/es/rss/rss_portada.xml'] },
-  { s: 'laSexta', g: 'i', r: 1, u: ['https://www.lasexta.com/rss/351410.xml', 'https://www.lasexta.com/rss/351405.xml'] },
+  { s: 'El HuffPost', g: 'i', r: 1, u: ['https://www.huffingtonpost.es/feeds/index.xml', 'https://www.huffingtonpost.es/feeds/verticals/spain/index.xml'] },
+  { s: 'laSexta', g: 'i', r: 1, u: ['https://www.lasexta.com/rss/351410.xml'] },
 
   { s: 'El Mundo', g: 'd', u: ['https://e00-elmundo.uecdn.es/elmundo/rss/espana.xml', 'https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml'] },
   { s: 'ABC', g: 'd', u: ['https://www.abc.es/rss/2.0/espana/', 'https://www.abc.es/rss/feeds/abc_EspanaEspana.xml'] },
@@ -29,12 +30,13 @@ const FEEDS = [
   { s: 'Europa Press', g: 'c', u: ['https://www.europapress.es/rss/rss.aspx?ch=00066', 'https://www.europapress.es/rss/rss.aspx'] },
   { s: '20minutos', g: 'c', u: ['https://www.20minutos.es/rss/nacional/'] },
   { s: 'La Vanguardia', g: 'c', u: ['https://www.lavanguardia.com/rss/politica.xml'] },
+  { s: 'Newtral', g: 'c', r: 1, u: ['https://www.newtral.es/feed/'] },
 ];
 const SIDE = 5;      // medios por bloque
 const CAP = 6;       // titulares por medio
 const MAX = 90;
 
-const KW = /elecci|29n|29-n|urnas?\b|votaci|votant|\bvoto|colegios? electoral|escrutinio|participaci|mesa electoral|jornada electoral|candidat|investidura|feij[oó]o|s[aá]nchez|abascal|colau|irene montero|\bpp\b|psoe|\bvox\b|frente amplio|podemos|sondeo|encuesta|interior|congreso|senado|jornada de reflexi/i;
+const KW = /elecci|electoral|29n|29-n|\burnas?\b|\bvot[aoó]|votaci|votant|escrutinio|participaci|candidat|investidura|sondeo|encuesta|jornada de reflexi|\bescaños?\b|mayor[ií]a absoluta|recuento|\bpactos?\b|hemiciclo/i;
 
 const ENT = { aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', ntilde: 'ñ', Ntilde: 'Ñ', uuml: 'ü', Uuml: 'Ü', iexcl: '¡', iquest: '¿', laquo: '«', raquo: '»', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', hellip: '…', mdash: '—', ndash: '–', euro: '€', ccedil: 'ç', middot: '·' };
 function decode(s) {
@@ -60,10 +62,11 @@ function parse(xml, src) {
   }
   return items;
 }
-async function getUrl(src, url) {
+async function getUrl(src, url, acc) {
   const c = new AbortController(); const to = setTimeout(() => c.abort(), 6000);
   try {
-    const r = await fetch(url, { signal: c.signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; Pactometro29N/1.0; lector RSS; +https://pactometro-29n.vercel.app)', accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8', 'accept-language': 'es-ES,es;q=0.9' } });
+    const r = await fetch(url, { signal: c.signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; Pactometro29N/1.0; lector RSS; +https://pactometro-29n.vercel.app)', accept: acc || 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8', 'accept-language': 'es-ES,es;q=0.9' } });
+    if (r.status === 406 && !acc) { clearTimeout(to); return getUrl(src, url, '*/*'); }
     if (!r.ok) return { url, st: r.status, items: [] };
     const buf = Buffer.from(await r.arrayBuffer());
     let enc = ((r.headers.get('content-type') || '').match(/charset=([\w-]+)/i) || [])[1];
@@ -75,7 +78,8 @@ async function getUrl(src, url) {
 // Prueba todas las direcciones del medio a la vez y se queda con la primera (en orden) que traiga titulares.
 async function getFeed(f) {
   const tries = await Promise.all(f.u.map(u => getUrl(f.s, u)));
-  const okT = tries.find(t => t.items.length);
+  tries.forEach(t => { t.rel = t.items.filter(i => KW.test(i.t)).length; });
+  const okT = tries.filter(t => t.items.length).sort((a, b) => b.rel - a.rel)[0];
   return { f, ok: !!okT, items: okT ? okT.items : [], tries };
 }
 
@@ -127,7 +131,7 @@ async function handler(req, res) {
   const debug = /[?&]debug=1/.test(req.url || '');
   const fuentes = active.map(o => {
     const f = { s: o.f.s, ok: o.ok, n: shown[o.f.s] || 0 };
-    if (debug) Object.assign(f, { g: o.f.g, r: !!o.f.r, raw: o.items.length, tries: o.tries.map(t => ({ url: t.url, st: t.st, n: t.items.length })) });
+    if (debug) Object.assign(f, { g: o.f.g, r: !!o.f.r, raw: o.items.length, tries: o.tries.map(t => ({ url: t.url, st: t.st, n: t.items.length, rel: t.rel })) });
     return f;
   });
   const body = { at: now, top, fuentes, items };
