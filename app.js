@@ -934,8 +934,8 @@ async function porraImage(){
   $('#modal').innerHTML=`<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="imgt"><div class="sheet imgsheet">
     <h2 id="imgt" style="font-size:28px">Tu porra <span>en imagen</span></h2>
     <img class="pimg" src="${src}" alt="Imagen de tu porra: ${esc(topLine(me.s,5))}">
-    <p class="small muted" style="margin:8px 0 0">${canShare?'Compártela directamente o descárgala.':'Descárgala o mantén pulsada la imagen para guardarla.'}</p>
-    <div class="row" style="margin-top:12px">${canShare?'<button class="btn primary wide" data-act="imgshare">Compartir</button>':''}<a class="btn wide${canShare?'':' primary'}" href="${src}" download="mi-porra-29n.png">Descargar</a><button class="btn" data-act="modalclose">Cerrar</button></div></div></div>`;
+    <p class="small muted" style="margin:8px 0 0">${canShare?'Compártela directamente o descárgala.':window.P29_WEB?'Descárgala o mantén pulsada la imagen para guardarla.':'Mantén pulsada la imagen para guardarla o compartirla.'}</p>
+    <div class="row" style="margin-top:12px">${canShare?'<button class="btn primary wide" data-act="imgshare">Compartir</button>':''}${window.P29_WEB?`<a class="btn wide${canShare?'':' primary'}" href="${src}" download="mi-porra-29n.png">Descargar</a>`:''}<button class="btn" data-act="modalclose">Cerrar</button></div></div></div>`;
   Snd.fx('save');
 }
 async function shareImg(){const f=ui.imgFile;if(!f)return;try{await navigator.share({files:[f],title:'Mi porra del 29N',text:`🗳️ Mi porra del 29N: ${topLine(me.s,6)}`})}catch(e){}}
